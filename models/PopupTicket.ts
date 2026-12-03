@@ -3,10 +3,11 @@ import { model, models, Schema, type Model } from "mongoose";
 type TicketFields = {
   number: number;
   phone: string;
-  status: "waiting" | "called" | "admitted" | "transferred";
+  status: "waiting" | "called" | "admitted" | "transferred" | "skipped";
   callUntil?: Date;
   waitingSmsAt?: Date;
   entrySmsAt?: Date;
+  skippedAt?: Date;
   expiresAt: Date;
   admittedUserId?: string;
   transferredBy?: string;
@@ -15,10 +16,11 @@ type TicketFields = {
 const ticketSchema = new Schema<TicketFields>({
   number: { type: Number, required: true, unique: true },
   phone: { type: String, required: true },
-  status: { type: String, enum: ["waiting", "called", "admitted", "transferred"], required: true },
+  status: { type: String, enum: ["waiting", "called", "admitted", "transferred", "skipped"], required: true },
   callUntil: Date,
   waitingSmsAt: Date,
   entrySmsAt: Date,
+  skippedAt: Date,
   expiresAt: { type: Date, required: true, expires: 0 },
   admittedUserId: String,
   transferredBy: String,
@@ -26,6 +28,7 @@ const ticketSchema = new Schema<TicketFields>({
 ticketSchema.index({ status: 1, number: 1 });
 ticketSchema.index({ phone: 1, expiresAt: 1 });
 ticketSchema.index({ admittedUserId: 1, expiresAt: 1 });
+ticketSchema.index({ entrySmsAt: -1 }, { sparse: true });
 
 export const PopupTicket = (models.PopupTicket as Model<TicketFields> | undefined)
   ?? model<TicketFields>("PopupTicket", ticketSchema);

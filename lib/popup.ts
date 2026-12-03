@@ -8,7 +8,28 @@ import { PopupQueue, PopupTicket } from "@/models/PopupTicket";
 export const popupCookie = "securecommerce-popup";
 export const kioskCookie = "securecommerce-popup-kiosk";
 const ticketDuration = 12 * 60 * 60 * 1000;
-export const popupMinutesPerTeam = 3;
+const paceLookbackMs = 30 * 60 * 1000;
+const maxActiveGapMs = 5 * 60 * 1000;
+
+export function formatPopupWait(ahead: number, paceMs: number | null) {
+  if (!ahead) return "곧 입장";
+  if (paceMs === null) return "시간 산정 중";
+  const seconds = Math.ceil(ahead * paceMs / 5_000) * 5;
+  return seconds < 60 ? "약 " + seconds + "초" : "약 " + Math.ceil(seconds / 60) + "분";
+}
+
+async function recentAdmissionPace(now: Date) {
+  const recent = await PopupTicket.find({
+    entrySmsAt: { $gte: new Date(now.getTime() - paceLookbackMs), $lte: now },
+  }).sort({ entrySmsAt: -1 }).limit(7).select("entrySmsAt").lean();
+  if (recent.length < 3 || now.getTime() - (recent[0].entrySmsAt?.getTime() ?? 0) > maxActiveGapMs) return null;
+  const times = recent.flatMap((ticket) => ticket.entrySmsAt ? [ticket.entrySmsAt.getTime()] : []);
+  const gaps = times.slice(1).map((instant, index) => times[index] - instant)
+    .filter((gap) => gap > 0 && gap <= maxActiveGapMs)
+    .sort((a, b) => a - b);
+  if (gaps.length < 2) return null;
+  return (gaps[Math.floor((gaps.length - 1) / 2)] + gaps[Math.floor(gaps.length / 2)]) / 2;
+}
 
 function digest(purpose: string, id: string) {
   const secret = process.env.AUTH_SECRET;
@@ -120,6 +141,27 @@ export async function markPopupEntrySms(id: string) {
   });
 }
 
+export async function skipPopupTicket(id: string) {
+  if (!/^[0-9a-f]{24}$/.test(id)) throw new CommerceError("대기표를 확인해 주세요.");
+  await connectDB();
+  return mongoose.connection.transaction(async (session) => {
+    await PopupQueue.updateOne({ _id: "marathon" }, { $inc: { revision: 1 } }, { session });
+    const now = new Date();
+    const previous = await PopupTicket.findOne({ _id: id, status: "skipped", expiresAt: { $gt: now } })
+      .select("number").session(session);
+    if (previous) return previous.number;
+    const head = await PopupTicket.findOne(activeWaiting(now)).sort({ number: 1 }).select("number").session(session);
+    if (!head || String(head._id) !== id) throw new CommerceError("현재 첫 대기자만 미응답 처리할 수 있습니다.");
+    const updated = await PopupTicket.findOneAndUpdate(
+      { _id: id, ...activeWaiting(now) },
+      { $set: { status: "skipped", skippedAt: now }, $unset: { callUntil: "" } },
+      { session },
+    );
+    if (!updated) throw new CommerceError("대기표가 이미 처리됐거나 만료되었습니다.");
+    return updated.number;
+  });
+}
+
 export async function getPopupTicket(token: string) {
   const id = popupTokenId(token);
   if (!id) return null;
@@ -129,11 +171,10 @@ export async function getPopupTicket(token: string) {
   if (!ticket) return null;
   const status: typeof ticket.status | "missed" = ticket.status === "called" && (!ticket.callUntil || ticket.callUntil <= now)
     ? "missed" : ticket.status;
-  const ahead = status === "waiting" ? await PopupTicket.countDocuments({
-    number: { $lt: ticket.number },
-    ...activeWaiting(now),
-  }) : 0;
-  return { id, number: ticket.number, status, ahead, estimatedMinutes: ahead * popupMinutesPerTeam };
+  const ahead = status === "waiting"
+    ? await PopupTicket.countDocuments({ number: { $lt: ticket.number }, ...activeWaiting(now) }) : 0;
+  const pace = ahead ? await recentAdmissionPace(now) : null;
+  return { id, number: ticket.number, status, ahead, estimatedWait: formatPopupWait(ahead, pace) };
 }
 
 export async function getPopupQueue() {
@@ -143,6 +184,9 @@ export async function getPopupQueue() {
     PopupTicket.find(activeWaiting(now)).sort({ number: 1 }).limit(50).lean(),
     PopupTicket.find({ status: { $in: ["admitted", "transferred"] }, expiresAt: { $gt: now } })
       .sort({ entrySmsAt: -1, number: -1 }).limit(50).lean(),
+    PopupTicket.find({ status: "skipped", expiresAt: { $gt: now } })
+      .sort({ skippedAt: -1 }).limit(50).lean(),
+    recentAdmissionPace(now),
   ]);
 }
 

@@ -10,7 +10,7 @@ import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
 import { marathonProducts } from "@/lib/marathon-products";
 import { connectDB } from "@/lib/mongodb";
-import { admitPopupTicket, getPopupTicket, markPopupEntrySms, markPopupWaitingSms, popupCookie, popupOrigin, popupTokenId } from "@/lib/popup";
+import { admitPopupTicket, getPopupTicket, markPopupEntrySms, markPopupWaitingSms, popupCookie, popupOrigin, popupTokenId, skipPopupTicket } from "@/lib/popup";
 import { getPopupAccountAccess, popupAccountFilter, popupAccessMessage } from "@/lib/popup-access";
 import { getProductForCart } from "@/lib/products";
 import { Cart } from "@/models/Cart";
@@ -39,6 +39,12 @@ export async function recordEntrySmsAction(data: FormData) {
   await requireAdmin();
   const number = await run("/popup/staff", () => markPopupEntrySms(getString(data, "ticketId")));
   message("/popup/staff", number + "번을 입장함으로 옮겼습니다.");
+}
+
+export async function skipPopupAction(data: FormData) {
+  await requireAdmin();
+  const number = await run("/popup/staff", () => skipPopupTicket(getString(data, "ticketId")));
+  message("/popup/staff", number + "번을 미응답으로 처리했습니다.");
 }
 
 export async function admitPopupAction(data: FormData) {

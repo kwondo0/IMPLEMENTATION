@@ -170,11 +170,11 @@ export async function createOrderAction(formData: FormData) {
 }
 
 export async function payOrderAction(formData: FormData) {
-  await handleCommerceAction('/orders', async () => {
-    const user = await requireUser()
-    const orderId = getString(formData, 'orderId')
-    if (!/^[a-f\d]{24}$/i.test(orderId))
-      throw new CommerceError('주문을 찾을 수 없습니다.')
+  const user = await requireUser()
+  const orderId = getString(formData, 'orderId')
+  if (!/^[a-f\d]{24}$/i.test(orderId))
+    withMessage('/orders', '주문을 찾을 수 없습니다.')
+  await handleCommerceAction('/orders/' + orderId, async () => {
     await payOrder(orderId, user.id)
     redirect(
       `/orders/${orderId}?message=${encodeURIComponent('모의 결제가 완료되었습니다.')}`,
@@ -183,11 +183,11 @@ export async function payOrderAction(formData: FormData) {
 }
 
 export async function cancelOrderAction(formData: FormData) {
-  await handleCommerceAction('/orders', async () => {
-    const user = await requireUser()
-    const orderId = getString(formData, 'orderId')
-    if (!/^[a-f\d]{24}$/i.test(orderId))
-      throw new CommerceError('주문을 찾을 수 없습니다.')
+  const user = await requireUser()
+  const orderId = getString(formData, 'orderId')
+  if (!/^[a-f\d]{24}$/i.test(orderId))
+    withMessage('/orders', '주문을 찾을 수 없습니다.')
+  await handleCommerceAction('/orders/' + orderId, async () => {
     await cancelOrder(orderId, user.id)
     redirect(
       `/orders/${orderId}?message=${encodeURIComponent('주문이 취소되었습니다.')}`,

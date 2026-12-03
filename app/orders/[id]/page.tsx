@@ -21,11 +21,13 @@ export default async function OrderDetailPage({ params, searchParams }: {
   const order = await getOrder(id, session.user.id);
   if (!order) notFound();
   const paymentLocked = order.status === "PENDING" && order.containsPopup && !await getPopupAccountAccess(session.user.id);
+  const success = message === "모의 결제가 완료되었습니다." && ["PAID", "SHIPPING", "DELIVERED"].includes(order.status)
+    || message === "주문이 취소되었습니다." && order.status === "CANCELLED";
 
   return (
     <div className="container">
       <h1>주문 상세</h1>
-      {message && <p className="notice success" role="status">{message}</p>}
+      {message && <p className={success ? "notice success" : "notice"} role={success ? "status" : "alert"}>{message}</p>}
       <section className="panel">
         <div className="row"><div><strong>주문 번호</strong><p className="muted">{order.id}</p></div><span className="pill">{statusNames[order.status] ?? order.status}</span></div>
         <p className="muted">주문 일시 {new Date(order.createdAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</p>
@@ -33,7 +35,7 @@ export default async function OrderDetailPage({ params, searchParams }: {
         <div className="row"><strong>최종 결제 금액</strong><strong className="price">{formatWon(order.totalAmount)}</strong></div>
         <p className="muted">결제와 배송은 시뮬레이션이며 실제 청구가 발생하지 않습니다.</p>
         <div className="actions">
-          {paymentLocked && <p className="item-warning">{popupAccessMessage}</p>}
+          {paymentLocked && message !== popupAccessMessage && <p className="item-warning">{popupAccessMessage}</p>}
           {order.status === "PENDING" && !paymentLocked && <form action={payOrderAction}><input type="hidden" name="orderId" value={order.id} /><button className="button" type="submit">모의 결제하기</button></form>}
           {(order.status === "PENDING" || order.status === "PAID") && <form action={cancelOrderAction}><input type="hidden" name="orderId" value={order.id} /><button className="button danger" type="submit">주문 취소</button></form>}
         </div>

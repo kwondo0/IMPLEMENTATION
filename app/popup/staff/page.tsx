@@ -1,9 +1,9 @@
-import { admitPopupAction, recordEntrySmsAction, recordWaitingSmsAction } from "@/app/popup/actions";
+import { admitPopupAction, recordEntrySmsAction, recordWaitingSmsAction, skipPopupAction } from "@/app/popup/actions";
 import { PopupRefresh } from "@/app/popup/refresh";
 import { PopupQr } from "@/app/popup/qr";
 import { SmsDraft } from "@/app/popup/staff/sms-draft";
 import { requireAdmin } from "@/lib/authz";
-import { getPopupQueue, kioskAccessToken, popupMinutesPerTeam, popupOrigin, popupToken, popupTokenId } from "@/lib/popup";
+import { formatPopupWait, getPopupQueue, kioskAccessToken, popupOrigin, popupToken, popupTokenId } from "@/lib/popup";
 
 export const metadata = { title: "팝업 대기 운영", robots: { index: false, follow: false } };
 
@@ -13,7 +13,7 @@ function timeLabel(date: Date) {
 
 export default async function PopupStaff({ searchParams }: { searchParams: Promise<{ message?: string; scan?: string }> }) {
   await requireAdmin();
-  const [{ message, scan }, [waiting, admitted], origin] = await Promise.all([searchParams, getPopupQueue(), popupOrigin()]);
+  const [{ message, scan }, [waiting, admitted, skipped, pace], origin] = await Promise.all([searchParams, getPopupQueue(), popupOrigin()]);
   const scanned = typeof scan === "string" ? popupTokenId(scan, "admit") : null;
   const kiosk = "/popup/kiosk?access=" + kioskAccessToken();
   return (
@@ -46,7 +46,7 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
           return <article className="popup-queue-item" key={id} aria-label={ticket.number + "번 방문객"}>
             <div className="popup-queue-heading">
               <strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
-              <span>{index + 1}번째 · {next ? "곧 입장" : "약 " + index * popupMinutesPerTeam + "분 대기"}</span>
+              <span>{index + 1}번째 · {formatPopupWait(index, pace)}</span>
             </div>
             <div className="popup-actions">
               <form action={recordWaitingSmsAction}>
@@ -67,9 +67,25 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
               <summary>입장 문자 작성</summary>
               <SmsDraft phone={ticket.phone} body={prefix + ", 지금 입장해 주세요.\n" + link} label="입장 안내 문구" />
             </details>}
+            {next && <details>
+              <summary>방문객 미응답</summary>
+              <p>현재 대기표를 종료하고 다음 방문객에게 순서를 넘깁니다.</p>
+              <form action={skipPopupAction}>
+                <input type="hidden" name="ticketId" value={id} />
+                <button className="button secondary" type="submit">미응답 처리하고 다음 순번으로</button>
+              </form>
+            </details>}
           </article>;
         }) : <p>대기 중인 방문객이 없습니다.</p>}
       </section>
+      {skipped.length > 0 && <section className="panel popup-panel">
+        <h2>미응답</h2>
+        <ul className="popup-admitted-list">{skipped.map((ticket) => (
+          <li key={String(ticket._id)}><strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
+            {ticket.skippedAt && <span>{timeLabel(ticket.skippedAt)}</span>}
+          </li>
+        ))}</ul>
+      </section>}
       <section className="panel popup-panel">
         <h2>입장함</h2>
         {admitted.length ? <ul className="popup-admitted-list">{admitted.map((ticket) => (
