@@ -3,6 +3,8 @@ import type { ClientSession } from "mongoose";
 import { CommerceError } from "@/lib/commerce-error";
 import { useCoupon } from "@/lib/coupons";
 import { connectDB } from "@/lib/mongodb";
+import { isMarathonProduct } from "@/lib/marathon-products";
+import { requirePopupPurchase } from "@/lib/popup-access";
 import { Cart } from "@/models/Cart";
 import { Coupon } from "@/models/Coupon";
 import { Order } from "@/models/Order";
@@ -18,6 +20,9 @@ export async function createOrder(userId: string, couponId?: string) {
     await session.withTransaction(async () => {
       const cart = await Cart.findOne({ userId }).session(session);
       if (!cart || cart.items.length === 0) throw new CommerceError("장바구니가 비었습니다.");
+      if (cart.items.some((item) => isMarathonProduct(String(item.productId)))) {
+        await requirePopupPurchase(userId, session);
+      }
 
       const items: { productId: mongoose.Types.ObjectId; name: string; price: number; qty: number }[] = [];
       for (const cartItem of cart.items) {
@@ -111,6 +116,9 @@ export async function payOrder(orderId: string, userId: string) {
         await cancelOrderInSession(orderId, userId, session, ["PENDING"]);
         return true;
       }
+      if (order.items.some((item) => isMarathonProduct(String(item.productId)))) {
+        await requirePopupPurchase(userId, session);
+      }
 
       const updated = await Order.findOneAndUpdate(
         { _id: orderId, userId, status: "PENDING" },
@@ -166,6 +174,7 @@ export async function getOrder(orderId: string, userId: string) {
     id: String(order._id),
     totalAmount: order.totalAmount,
     status: order.status,
+    containsPopup: order.items.some((item) => isMarathonProduct(String(item.productId))),
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({
       name: item.name,

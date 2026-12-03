@@ -118,7 +118,8 @@ h1 { line-height: 1.14; }
 .section-link, .text-link { font-weight: 700; }
 .section-link { display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; color: var(--accent-dark); font-size: 14px; }
 .section-link:hover, .text-link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.collection-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.collection-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.collection-grid-with-popup { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .collection-popup { background: #fff4c2; }
 .collection-popup .marathon-photo img { object-fit: contain; padding: 10px; mix-blend-mode: multiply; }
 .collection-tile { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: clamp(236px, 24vw, 305px); padding: 20px; border-radius: 23px; overflow: hidden; background: #ebe9f9; isolation: isolate; }

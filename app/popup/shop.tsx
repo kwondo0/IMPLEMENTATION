@@ -30,16 +30,15 @@ function CheckoutButton() {
   return <button className="button" type="submit" disabled={pending}>{pending ? "반영 중…" : "통과하고 장바구니 담기"}</button>;
 }
 
-export function PopupShop({ products, ticketNumber, pass, signedIn, ticketPath }: {
+export function PopupShop({ products, ticketNumber, transferred, ticketPath }: {
   products: Item[];
-  ticketNumber?: number;
-  pass?: "waiting" | "called" | "admitted" | "transferred" | "missed";
-  signedIn: boolean;
-  ticketPath: string | null;
+  ticketNumber: number;
+  transferred: boolean;
+  ticketPath: string;
 }) {
   const [zone, setZone] = useState<Zone>("entrance");
   const [transient, setTransient] = useState<Record<string, number> | null>(null);
-  const storageKey = "securecommerce-popup-draft:" + (ticketNumber ?? "preview");
+  const storageKey = "securecommerce-popup-draft:" + ticketNumber;
   const snapshot = useSyncExternalStore(watchDraft, () => {
     try { return sessionStorage.getItem(storageKey) ?? "{}"; } catch { return "{}"; }
   }, () => "{}");
@@ -86,8 +85,7 @@ export function PopupShop({ products, ticketNumber, pass, signedIn, ticketPath }
         <h2 id="popup-zone-title">{current?.name}</h2>
         {zone === "entrance" && <>
           <p>매대를 눌러 이동하고 상품을 집어 보세요. 체크아웃 구역에서 고른 상품을 쇼핑몰 장바구니로 옮길 수 있습니다.</p>
-          {ticketPath ? <Link className="section-link" href={ticketPath}>대기표 보기</Link>
-            : <p>현장 등록 태블릿에서 받은 개인 대기표를 휴대폰으로 열어 입장을 진행하세요.</p>}
+          <Link className="section-link" href={ticketPath}>대기표 보기</Link>
         </>}
         {visible.map((item) => {
           const qty = selected.find((product) => product.id === item.id)?.qty ?? 0;
@@ -104,10 +102,8 @@ export function PopupShop({ products, ticketNumber, pass, signedIn, ticketPath }
         {zone === "checkout" && <>
           {selected.length ? <ul className="popup-summary">{selected.map((item) => <li key={item.id}><span>{item.name} × {item.qty}</span><strong>{formatWon(item.price * item.qty)}</strong></li>)}</ul> : <p>가상 바구니가 비어 있습니다.</p>}
           {selected.length > 0 && <p className="popup-status">합계 {formatWon(total)}</p>}
-          {pass === "transferred" ? <Link className="button" href="/cart">쇼핑몰 장바구니 보기</Link>
-            : pass !== "admitted" ? <p>운영자가 입장을 확인하면 장바구니에 담을 수 있습니다.</p>
-              : !signedIn ? <Link className="button" href="/login?destination=popup">로그인하고 계속하기</Link>
-                : selected.length > 0 && <form action={movePopupCartAction}>
+          {transferred ? <Link className="button" href="/cart">쇼핑몰 장바구니 보기</Link>
+            : selected.length > 0 && <form action={movePopupCartAction}>
                   {selected.map(({ id, qty }) => <input key={id} type="hidden" name={id} value={qty} />)}
                   <CheckoutButton />
                 </form>}

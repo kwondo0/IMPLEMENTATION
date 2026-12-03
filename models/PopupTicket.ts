@@ -6,6 +6,7 @@ type TicketFields = {
   status: "waiting" | "called" | "admitted" | "transferred";
   callUntil?: Date;
   expiresAt: Date;
+  admittedUserId?: string;
   transferredBy?: string;
 };
 
@@ -15,10 +16,12 @@ const ticketSchema = new Schema<TicketFields>({
   status: { type: String, enum: ["waiting", "called", "admitted", "transferred"], required: true },
   callUntil: Date,
   expiresAt: { type: Date, required: true, expires: 0 },
+  admittedUserId: String,
   transferredBy: String,
 });
 ticketSchema.index({ status: 1, number: 1 });
 ticketSchema.index({ phone: 1, expiresAt: 1 });
+ticketSchema.index({ admittedUserId: 1, expiresAt: 1 });
 
 export const PopupTicket = (models.PopupTicket as Model<TicketFields> | undefined)
   ?? model<TicketFields>("PopupTicket", ticketSchema);

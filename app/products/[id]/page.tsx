@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
 import { addToCartAction } from "@/app/actions";
 import { ProductGrid, ProductImage, StoreIcon } from "@/app/storefront";
 import { categoryLabel } from "@/lib/catalog";
+import { isMarathonProduct } from "@/lib/marathon-products";
+import { getPopupViewer } from "@/lib/popup-access";
 import { getFeaturedProducts, getProduct } from "@/lib/products";
 import { formatWon } from "@/lib/format";
 
@@ -11,7 +12,9 @@ export const dynamic = "force-dynamic";
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [product, session] = await Promise.all([getProduct(id), auth()]);
+  const { session, access } = await getPopupViewer();
+  if (isMarathonProduct(id) && !access) notFound();
+  const product = await getProduct(id);
   if (!product) notFound();
   const related = (await getFeaturedProducts(product.category === "popup" ? "popup" : undefined))
     .filter((item) => item.id !== product.id).slice(0, 3);

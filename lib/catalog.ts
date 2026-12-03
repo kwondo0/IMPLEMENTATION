@@ -8,6 +8,10 @@ export const categories = [
 ] as const;
 
 export type Category = (typeof categories)[number]["id"];
+
+export function storefrontCategories(hasPopupAccess: boolean) {
+  return hasPopupAccess ? categories : categories.filter(({ id }) => id !== "popup");
+}
 export type ProductInfo = {
   category: Category;
   subtitle: string;

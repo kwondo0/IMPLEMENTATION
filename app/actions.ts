@@ -16,6 +16,8 @@ import {
 } from '@/lib/orders'
 import { requireAdmin, requireUser } from '@/lib/authz'
 import { addCartItem } from '@/lib/cart'
+import { isMarathonProduct } from '@/lib/marathon-products'
+import { requirePopupPurchase } from '@/lib/popup-access'
 import { deleteProduct, findActiveProduct, getProductForCart, updateProductImage } from '@/lib/products'
 import { readProductImage } from '@/lib/product-image'
 import { Cart } from '@/models/Cart'
@@ -110,6 +112,7 @@ export async function addToCartAction(formData: FormData) {
     if (!/^[a-f\d]{24}$/i.test(productId))
       throw new CommerceError('상품을 찾을 수 없습니다.')
     await connectDB()
+    if (isMarathonProduct(productId)) await requirePopupPurchase(user.id)
     const product = await getProductForCart(productId)
     if (!product) throw new CommerceError('상품을 찾을 수 없습니다.')
     await addCartItem(user.id, product._id, qty)
@@ -125,6 +128,7 @@ export async function updateCartItemAction(formData: FormData) {
     if (!/^[a-f\d]{24}$/i.test(productId))
       throw new CommerceError('상품을 찾을 수 없습니다.')
     await connectDB()
+    if (isMarathonProduct(productId)) await requirePopupPurchase(user.id)
     const product = await findActiveProduct(productId)
     if (!product) throw new CommerceError('판매가 종료된 상품입니다.')
     if (qty > product.stock)

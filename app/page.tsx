@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ProductGrid, ProductImage } from "@/app/storefront";
-import { categories } from "@/lib/catalog";
+import { storefrontCategories } from "@/lib/catalog";
+import { getPopupViewer } from "@/lib/popup-access";
 import { getFeaturedProducts } from "@/lib/products";
 
 export default async function HomePage() {
-  const products = await getFeaturedProducts();
+  const [products, { access }] = await Promise.all([getFeaturedProducts(), getPopupViewer()]);
+  const categories = storefrontCategories(Boolean(access));
   return (
     <div className="container home">
       <section className="store-hero" aria-labelledby="collection-title">
@@ -32,7 +34,7 @@ export default async function HomePage() {
 
       <section className="home-collections" aria-labelledby="collections-title">
         <div className="section-head"><h2 id="collections-title">카테고리별로 둘러보기</h2></div>
-        <div className="collection-grid">
+        <div className={access ? "collection-grid collection-grid-with-popup" : "collection-grid"}>
           {categories.map((category) => {
             const product = products.find((item) => item.category === category.id && item.image);
             return (

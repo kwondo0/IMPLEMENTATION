@@ -9,7 +9,7 @@ import { getCartDetails } from "@/lib/cart";
 import { formatWon } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-const successMessages = ["장바구니에 담았습니다.", "수량을 변경했습니다.", "상품을 장바구니에서 삭제했습니다."];
+const successMessages = ["장바구니에 담았습니다.", "팝업 상품을 장바구니에 담았습니다.", "수량을 변경했습니다.", "상품을 장바구니에서 삭제했습니다."];
 
 export default async function CartPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const session = await auth();
@@ -38,7 +38,9 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                 <div className="cart-item-copy">
                   {item.available ? <Link className="text-link" href={"/products/" + item.productId}>{item.name}</Link> : <strong>{item.name}</strong>}
                   <p className="muted">{item.available && formatWon(item.unitPrice) + " · "}{item.qty}개</p>
-                  {item.qty > item.availableStock && <p className="item-warning">{item.availableStock ? "현재 최대 " + item.availableStock + "개 구매 가능" : item.available ? "품절" : "판매 종료"}</p>}
+                  {item.qty > item.availableStock && <p className="item-warning">{item.popupLocked
+                    ? "입장권을 다시 연결하거나 이 상품을 삭제해 주세요."
+                    : item.availableStock ? "현재 최대 " + item.availableStock + "개 구매 가능" : item.available ? "품절" : "판매 종료"}</p>}
                   <div className="cart-item-controls">
                     {item.availableStock > 0 && <form className="inline-form" action={updateCartItemAction}>
                       <input type="hidden" name="productId" value={item.productId} />

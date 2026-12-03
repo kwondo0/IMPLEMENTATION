@@ -86,3 +86,9 @@ export const marathonProducts = [
     specs: [["구성", "스티커 5장"], ["마감", "무광"]],
   },
 ] satisfies CatalogProduct[];
+
+const marathonProductIds = new Set(marathonProducts.map(({ id }) => id));
+
+export function isMarathonProduct(id: string) {
+  return marathonProductIds.has(id.toLowerCase());
+}

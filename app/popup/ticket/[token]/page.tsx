@@ -35,9 +35,9 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
         {ticket.status === "missed" && <p>현장 등록 태블릿에서 새 대기표를 발급받으세요.</p>}
         {ticket.status === "transferred"
           ? <Link className="button" href="/cart">장바구니 보기</Link>
-          : ticket.status !== "missed" && <form action={enterPopupAction}>
+          : ticket.status === "admitted" && <form action={enterPopupAction}>
             <input type="hidden" name="ticket" value={token} />
-            <button className="button" type="submit">가상 매장 둘러보기</button>
+            <button className="button" type="submit">팝업 쇼핑 시작</button>
           </form>}
       </section>
     </div>

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import Form from "next/form";
+import { notFound } from "next/navigation";
 import { ProductGrid, StoreIcon } from "@/app/storefront";
-import { categories, type Category } from "@/lib/catalog";
+import { storefrontCategories, type Category } from "@/lib/catalog";
+import { getPopupViewer } from "@/lib/popup-access";
 import { getProducts } from "@/lib/products";
 
 export type CatalogParams = { q?: string | string[]; sort?: string | string[] };
@@ -12,11 +14,15 @@ export async function CatalogView({ category, pathname, search }: {
   pathname: string;
   search: CatalogParams;
 }) {
+  const { access } = await getPopupViewer();
+  if (category === "popup" && !access) notFound();
+  const categories = storefrontCategories(Boolean(access));
   const current = categories.find((item) => item.id === category);
   const query = typeof search.q === "string" ? search.q.trim().slice(0, 80) : "";
   const sort = search.sort === "price-low" || search.sort === "price-high" ? search.sort : "";
   const terms = query.toLocaleLowerCase("ko-KR").split(/\s+/);
   const products = (await getProducts()).filter((item) => {
+    if (item.category === "popup" && !access) return false;
     if (category && item.category !== category) return false;
     const text = [item.name, item.subtitle, item.description].join(" ").toLocaleLowerCase("ko-KR");
     return terms.every((term) => text.includes(term));

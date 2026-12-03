@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { auth } from "@/auth";
-import { categories } from "@/lib/catalog";
+import { storefrontCategories } from "@/lib/catalog";
+import { getPopupViewer } from "@/lib/popup-access";
 import { StoreIcon } from "@/app/storefront";
 import { SearchDialog } from "@/app/search-dialog";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth();
+  const { session, access } = await getPopupViewer();
   return (
     <html lang="ko">
       <body>
@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Link className="brand" href="/"><i className="brand-mark" aria-hidden="true" />Secure<span>Commerce</span></Link>
             <nav className="nav store-nav" aria-label="상품 카테고리">
               <Link href="/products">전체 상품</Link>
-              {categories.map((category) => <Link href={"/category/" + category.id} key={category.id}>{category.label}</Link>)}
+              {storefrontCategories(Boolean(access)).map((category) => <Link href={"/category/" + category.id} key={category.id}>{category.label}</Link>)}
             </nav>
             <nav className="nav header-tools" aria-label="쇼핑 메뉴">
               <SearchDialog />

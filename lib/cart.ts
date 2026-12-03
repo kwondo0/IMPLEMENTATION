@@ -1,6 +1,8 @@
 import mongoose, { type Types } from "mongoose";
 import { CommerceError } from "@/lib/commerce-error";
 import { connectDB } from "@/lib/mongodb";
+import { isMarathonProduct } from "@/lib/marathon-products";
+import { getPopupAccountAccess, requirePopupPurchase } from "@/lib/popup-access";
 import { findActiveProduct, productImageSource } from "@/lib/products";
 import { Cart } from "@/models/Cart";
 import { Product } from "@/models/Product";
@@ -10,15 +12,21 @@ export async function getCartDetails(userId: string) {
   const cart = await Cart.findOne({ userId }).lean();
   if (!cart) return [];
 
-  const products = await Product.find({ _id: { $in: cart.items.map((item) => item.productId) } }).lean();
+  const hasPopupItems = cart.items.some((item) => isMarathonProduct(String(item.productId)));
+  const access = hasPopupItems ? await getPopupAccountAccess(userId) : null;
+  const visible = cart.items.filter((item) => access || !isMarathonProduct(String(item.productId)));
+  const products = await Product.find({ _id: { $in: visible.map((item) => item.productId) } }).lean();
   const productMap = new Map(products.map((product) => [String(product._id), product]));
 
   return cart.items.map((item) => {
-    const product = productMap.get(String(item.productId));
+    const productId = String(item.productId);
+    const popupLocked = !access && isMarathonProduct(productId);
+    const product = productMap.get(productId);
     const activeProduct = product?.deletedAt ? undefined : product;
     return {
-      productId: String(item.productId),
-      name: product?.name ?? "삭제된 상품",
+      productId,
+      name: popupLocked ? "입장 확인이 필요한 상품" : product?.name ?? "삭제된 상품",
+      popupLocked,
       unitPrice: activeProduct?.price ?? 0,
       availableStock: activeProduct?.stock ?? 0,
       qty: item.qty,
@@ -46,6 +54,9 @@ export async function addCartItemsInSession(
   items: { productId: Types.ObjectId; qty: number }[],
   session: mongoose.ClientSession,
 ) {
+  if (items.some(({ productId }) => isMarathonProduct(String(productId)))) {
+    await requirePopupPurchase(userId, session);
+  }
   const cart = await Cart.findOne({ userId }).session(session);
   if (!cart) throw new CommerceError("장바구니에 상품을 담을 수 없습니다.");
   for (const { productId, qty } of items) {

@@ -1,6 +1,7 @@
 "use server";
 
 import mongoose from "mongoose";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireUser } from "@/lib/authz";
@@ -10,6 +11,7 @@ import { getString } from "@/lib/format";
 import { marathonProducts } from "@/lib/marathon-products";
 import { connectDB } from "@/lib/mongodb";
 import { admitPopupTicket, callNextPopupTicket, getPopupTicket, kioskAccessValid, kioskCookie, popupCookie, popupOrigin, popupTokenId, registerPopupTicket } from "@/lib/popup";
+import { getPopupAccountAccess, popupAccountFilter, popupAccessMessage } from "@/lib/popup-access";
 import { getProductForCart } from "@/lib/products";
 import { Cart } from "@/models/Cart";
 import { PopupTicket } from "@/models/PopupTicket";
@@ -60,17 +62,35 @@ export async function admitPopupAction(data: FormData) {
 
 export async function enterPopupAction(data: FormData) {
   const token = getString(data, "ticket");
-  if (!await getPopupTicket(token)) message("/popup", "유효한 대기표를 다시 열어 주세요.");
+  const ticket = await getPopupTicket(token);
+  if (!ticket || (ticket.status !== "admitted" && ticket.status !== "transferred")) {
+    message("/popup", "운영자가 입장을 확인한 뒤 개인 대기표에서 다시 시도해 주세요.");
+  }
   const jar = await cookies();
   jar.set(popupCookie, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 12 * 60 * 60,
     secure: (await popupOrigin()).startsWith("https:") });
   redirect("/popup");
 }
 
-export async function movePopupCartAction(data: FormData) {
+export async function claimPopupAction() {
   const user = await requireUser();
   const id = popupTokenId((await cookies()).get(popupCookie)?.value);
-  if (!id) message("/popup", "입장 확인 후 가상 매장의 상품을 담을 수 있습니다.");
+  if (!id) message("/popup", "입장을 확인한 개인 대기표를 다시 열어 주세요.");
+  await connectDB();
+  const claimed = await PopupTicket.findOneAndUpdate(
+    { _id: id, status: "admitted", expiresAt: { $gt: new Date() },
+      $or: [{ admittedUserId: { $exists: false } }, { admittedUserId: user.id }] },
+    { $set: { admittedUserId: user.id } },
+  );
+  if (!claimed && !await PopupTicket.exists({ _id: id, ...popupAccountFilter(user.id) })) {
+    message("/popup", "다른 계정에 연결됐거나 만료된 입장권입니다.");
+  }
+  revalidatePath("/", "layout");
+  redirect("/popup");
+}
+
+export async function movePopupCartAction(data: FormData) {
+  const user = await requireUser();
   const selected = marathonProducts.map(({ id }) => ({ id, qty: Number(getString(data, id)) }))
     .filter(({ qty }) => qty !== 0);
   if (!selected.length || selected.some(({ qty }) => !Number.isInteger(qty) || qty < 1 || qty > 10)) {
@@ -78,9 +98,10 @@ export async function movePopupCartAction(data: FormData) {
   }
   await run("/popup", async () => {
     await connectDB();
-    const ticket = await PopupTicket.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
-    if (ticket?.status === "transferred" && ticket.transferredBy === user.id) return;
-    if (ticket?.status !== "admitted") throw new CommerceError("입장 확인 후 가상 매장의 상품을 담을 수 있습니다.");
+    const access = await getPopupAccountAccess(user.id);
+    if (!access) throw new CommerceError(popupAccessMessage);
+    if (access.status === "transferred") return;
+    const id = access._id;
     const items = await Promise.all(selected.map(async ({ id, qty }) => {
       const product = await getProductForCart(id);
       if (!product) throw new CommerceError("판매가 종료된 상품이 있습니다.");
@@ -89,12 +110,12 @@ export async function movePopupCartAction(data: FormData) {
     await Cart.updateOne({ userId: user.id }, { $setOnInsert: { items: [] } }, { upsert: true });
     await mongoose.connection.transaction(async (session) => {
       const ticket = await PopupTicket.findOneAndUpdate(
-        { _id: id, status: "admitted", expiresAt: { $gt: new Date() } },
+        { _id: id, status: "admitted", admittedUserId: user.id, expiresAt: { $gt: new Date() } },
         { $set: { status: "transferred", transferredBy: user.id } },
         { session },
       );
       if (!ticket) {
-        const used = await PopupTicket.exists({ _id: id, status: "transferred", transferredBy: user.id }).session(session);
+        const used = await PopupTicket.exists({ _id: id, ...popupAccountFilter(user.id), status: "transferred" }).session(session);
         if (used) return;
         throw new CommerceError("입장권을 이미 사용했거나 만료되었습니다.");
       }
