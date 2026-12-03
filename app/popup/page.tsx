@@ -2,7 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { claimPopupAction } from "@/app/popup/actions";
+import { claimPopupAction, keepCurrentPopupAccess } from "@/app/popup/actions";
+import { PopupRefresh } from "@/app/popup/refresh";
 import { PopupShop } from "@/app/popup/shop";
 import { marathonProducts } from "@/lib/marathon-products";
 import { getPopupTicket, popupCookie, popupToken } from "@/lib/popup";
@@ -19,19 +20,27 @@ const shelf = {
 
 export default async function PopupPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const token = (await cookies()).get(popupCookie)?.value;
-  const [{ message }, { session, access }] = await Promise.all([searchParams, getPopupViewer()]);
-  if (!access) {
-    const ticket = token ? await getPopupTicket(token) : null;
+  const [{ message }, { session, access }, ticket] = await Promise.all([
+    searchParams, getPopupViewer(), token ? getPopupTicket(token) : null,
+  ]);
+  const newTicket = ticket?.status === "admitted" && !ticket.ownerId && ticket.id !== String(access?._id);
+  if (!access || newTicket) {
     if (!ticket || (ticket.status !== "admitted" && ticket.status !== "transferred")) notFound();
+    const belongsToAnotherAccount = Boolean(session?.user && ticket.ownerId && ticket.ownerId !== session.user.id);
     return (
       <div className="container popup-narrow">
         <section className="panel popup-panel">
           <h1>팝업 입장 확인</h1>
           <p>{ticket.number}번 입장권을 쇼핑몰 계정에 연결하면 팝업 메뉴를 열 수 있습니다.</p>
           {typeof message === "string" && <p className="notice" role="status">{message}</p>}
-          {session?.user ? <form action={claimPopupAction}>
+          {belongsToAnotherAccount ? <p className="notice" role="alert">이미 다른 계정에 연결된 입장권입니다.</p>
+            : session?.user ? <form action={claimPopupAction}>
+            <input type="hidden" name="ticketId" value={ticket.id} />
             <button className="button" type="submit">이 계정으로 팝업 입장</button>
           </form> : <Link className="button" href="/login?destination=popup">로그인하고 입장</Link>}
+          {access && <form action={keepCurrentPopupAccess}>
+            <button className="button secondary" type="submit">기존 입장권 이용</button>
+          </form>}
         </section>
       </div>
     );
@@ -44,6 +53,7 @@ export default async function PopupPage({ searchParams }: { searchParams: Promis
   });
   return (
     <div className="container popup-page">
+      <PopupRefresh expiresAt={access.expiresAt.getTime()} />
       <header className="popup-hero">
         <div>
           <h1>선하트 가상 팝업</h1>
@@ -57,7 +67,7 @@ export default async function PopupPage({ searchParams }: { searchParams: Promis
         <Image src="/store/marathon/mascot.webp" alt="" width={170} height={170} />
       </header>
       {typeof message === "string" && <p className="notice" role="status">{message}</p>}
-      <PopupShop key={access.number} products={mapProducts} ticketNumber={access.number}
+      <PopupShop key={String(access._id)} products={mapProducts} ticketId={String(access._id)} ticketNumber={access.number}
         transferred={access.status === "transferred"} ticketPath={ticketPath} />
     </div>
   );

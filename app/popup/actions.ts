@@ -10,14 +10,14 @@ import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
 import { marathonProducts } from "@/lib/marathon-products";
 import { connectDB } from "@/lib/mongodb";
-import { admitPopupTicket, getPopupTicket, markPopupEntrySms, markPopupWaitingSms, popupCookie, popupOrigin, popupTokenId, skipPopupTicket } from "@/lib/popup";
+import { admitPopupTicket, getPopupTicket, markPopupEntrySms, markPopupWaitingSms, parsePopupQueuePage, popupCookie, popupOrigin, popupStaffPath, popupTokenId, skipPopupTicket } from "@/lib/popup";
 import { getPopupAccountAccess, popupAccountFilter, popupAccessMessage } from "@/lib/popup-access";
 import { getProductForCart } from "@/lib/products";
 import { Cart } from "@/models/Cart";
 import { PopupTicket } from "@/models/PopupTicket";
 
 function message(path: string, text: string): never {
-  redirect(path + "?message=" + encodeURIComponent(text));
+  redirect(path + (path.includes("?") ? "&" : "?") + "message=" + encodeURIComponent(text));
 }
 
 async function run<T>(path: string, action: () => Promise<T>) {
@@ -31,8 +31,9 @@ async function run<T>(path: string, action: () => Promise<T>) {
 
 export async function recordWaitingSmsAction(data: FormData) {
   await requireAdmin();
-  const number = await run("/popup/staff", () => markPopupWaitingSms(getString(data, "ticketId")));
-  message("/popup/staff", number + "번 대기 안내 문자 발송을 기록했습니다.");
+  const path = popupStaffPath(parsePopupQueuePage(getString(data, "page")));
+  const number = await run(path, () => markPopupWaitingSms(getString(data, "ticketId")));
+  message(path, number + "번 대기 안내 문자 발송을 기록했습니다.");
 }
 
 export async function recordEntrySmsAction(data: FormData) {
@@ -65,10 +66,11 @@ export async function enterPopupAction(data: FormData) {
   redirect("/popup");
 }
 
-export async function claimPopupAction() {
+export async function claimPopupAction(data: FormData) {
   const user = await requireUser();
-  const id = popupTokenId((await cookies()).get(popupCookie)?.value);
-  if (!id) message("/popup", "입장을 확인한 개인 대기표를 다시 열어 주세요.");
+  const jar = await cookies();
+  const id = popupTokenId(jar.get(popupCookie)?.value);
+  if (!id || id !== getString(data, "ticketId")) message("/popup", "대기표가 바뀌었습니다. 입장을 확인한 개인 대기표를 다시 열어 주세요.");
   await connectDB();
   const claimed = await PopupTicket.findOneAndUpdate(
     { _id: id, status: "admitted", expiresAt: { $gt: new Date() },
@@ -78,12 +80,21 @@ export async function claimPopupAction() {
   if (!claimed && !await PopupTicket.exists({ _id: id, ...popupAccountFilter(user.id) })) {
     message("/popup", "다른 계정에 연결됐거나 만료된 입장권입니다.");
   }
+  jar.delete(popupCookie);
   revalidatePath("/", "layout");
+  redirect("/popup");
+}
+
+export async function keepCurrentPopupAccess() {
+  await requireUser();
+  (await cookies()).delete(popupCookie);
   redirect("/popup");
 }
 
 export async function movePopupCartAction(data: FormData) {
   const user = await requireUser();
+  const ticketId = getString(data, "ticketId");
+  if (!/^[0-9a-f]{24}$/.test(ticketId)) message("/popup", "가상 매장을 다시 열어 주세요.");
   const selected = marathonProducts.map(({ id }) => ({ id, qty: Number(getString(data, id)) }))
     .filter(({ qty }) => qty !== 0);
   if (!selected.length || selected.some(({ qty }) => !Number.isInteger(qty) || qty < 1 || qty > 10)) {
@@ -91,7 +102,7 @@ export async function movePopupCartAction(data: FormData) {
   }
   await run("/popup", async () => {
     await connectDB();
-    const access = await getPopupAccountAccess(user.id);
+    const access = await getPopupAccountAccess(user.id, undefined, ticketId);
     if (!access) throw new CommerceError(popupAccessMessage);
     if (access.status === "transferred") return;
     const id = access._id;

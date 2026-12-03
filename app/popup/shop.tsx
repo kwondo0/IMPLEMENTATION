@@ -18,6 +18,13 @@ const zones = [
 ] as const;
 
 type Zone = (typeof zones)[number]["id"];
+const neighbors: Record<Zone, Partial<Record<string, Zone>>> = {
+  entrance: { ArrowUp: "finish", ArrowRight: "checkout" },
+  wear: { ArrowRight: "gear", ArrowDown: "finish" },
+  gear: { ArrowLeft: "wear", ArrowDown: "checkout" },
+  finish: { ArrowUp: "wear", ArrowRight: "gear", ArrowDown: "entrance" },
+  checkout: { ArrowLeft: "entrance", ArrowUp: "gear" },
+};
 type Item = ProductSummary & { zone: "wear" | "gear" | "finish" };
 const draftEvent = "securecommerce-popup-draft";
 function watchDraft(update: () => void) {
@@ -25,13 +32,23 @@ function watchDraft(update: () => void) {
   return () => window.removeEventListener(draftEvent, update);
 }
 
+function readDraft(snapshot: string): Record<string, number> {
+  try {
+    const value: unknown = JSON.parse(snapshot);
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
+
 function CheckoutButton() {
   const { pending } = useFormStatus();
   return <button className="button" type="submit" disabled={pending}>{pending ? "반영 중…" : "통과하고 장바구니 담기"}</button>;
 }
 
-export function PopupShop({ products, ticketNumber, transferred, ticketPath }: {
+export function PopupShop({ products, ticketId, ticketNumber, transferred, ticketPath }: {
   products: Item[];
+  ticketId: string;
   ticketNumber: number;
   transferred: boolean;
   ticketPath: string;
@@ -42,7 +59,7 @@ export function PopupShop({ products, ticketNumber, transferred, ticketPath }: {
   const snapshot = useSyncExternalStore(watchDraft, () => {
     try { return sessionStorage.getItem(storageKey) ?? "{}"; } catch { return "{}"; }
   }, () => "{}");
-  const draft = transient ?? JSON.parse(snapshot) as Record<string, number>;
+  const draft = transient ?? readDraft(snapshot);
   const selected = products.flatMap((product) => {
     const qty = draft[product.id];
     return Number.isInteger(qty) && qty > 0 && qty <= 10 ? [{ ...product, qty }] : [];
@@ -67,15 +84,15 @@ export function PopupShop({ products, ticketNumber, transferred, ticketPath }: {
 
   return (
     <div className="popup-shop-layout">
-      <section className="popup-map" aria-label="가상 매장 지도" onKeyDown={(event) => {
-        if (!["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"].includes(event.key)) return;
-        event.preventDefault();
-        const position = zones.findIndex((item) => item.id === zone);
-        const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
-        setZone(zones[(position + step + zones.length) % zones.length].id);
-      }}>
+      <section className="popup-map" aria-label="가상 매장 지도">
         {zones.map((item) => <button type="button" key={item.id} className={"popup-zone popup-zone-" + item.id}
-          aria-pressed={zone === item.id} onClick={() => setZone(item.id)}>
+          aria-pressed={zone === item.id} onClick={() => setZone(item.id)} onKeyDown={(event) => {
+            const next = neighbors[item.id][event.key];
+            if (!next) return;
+            event.preventDefault();
+            setZone(next);
+            event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(".popup-zone-" + next)?.focus();
+          }}>
           {zone === item.id && <Image className="popup-avatar" src="/store/marathon/mascot.webp" width={52} height={52} alt="" />}
           <strong>{item.name}</strong><small>{item.detail}</small>
         </button>)}
@@ -104,6 +121,7 @@ export function PopupShop({ products, ticketNumber, transferred, ticketPath }: {
           {selected.length > 0 && <p className="popup-status">합계 {formatWon(total)}</p>}
           {transferred ? <Link className="button" href="/cart">쇼핑몰 장바구니 보기</Link>
             : selected.length > 0 && <form action={movePopupCartAction}>
+                  <input type="hidden" name="ticketId" value={ticketId} />
                   {selected.map(({ id, qty }) => <input key={id} type="hidden" name={id} value={qty} />)}
                   <CheckoutButton />
                 </form>}

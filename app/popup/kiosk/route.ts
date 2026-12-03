@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
-import { kioskAccessValid, kioskCookie, popupOrigin, registerPopupTicket } from "@/lib/popup";
+import { kioskAccessValid, kioskCookie, kioskReceipt, kioskReceiptNumber, popupOrigin, registerPopupTicket } from "@/lib/popup";
 
 const kioskPath = "/popup/kiosk";
 const heading = "마라톤 팝업 현장 등록";
@@ -35,7 +35,13 @@ function registration(error?: string) {
 }
 
 export async function GET(request: NextRequest) {
-  if (kioskAccessValid(request.cookies.get(kioskCookie)?.value)) return registration();
+  const scope = request.cookies.get(kioskCookie)?.value;
+  if (scope && kioskAccessValid(scope)) {
+    const number = kioskReceiptNumber(request.nextUrl.searchParams.get("receipt"), scope);
+    if (number === null) return registration();
+    return screen('<p role="status">등록이 완료되었습니다.</p><p class="number">' + number + "번</p>" +
+      '<p>운영자가 문자로 대기표를 안내합니다.</p><a class="next" href="' + kioskPath + '">다음 방문객 등록</a>');
+  }
   const access = request.nextUrl.searchParams.get("access");
   if (!access || !kioskAccessValid(access)) return screen("<p>운영자가 발급한 태블릿 연결 QR을 열어 주세요.</p>", 403);
   // The validated token only contains numbers, letters, a dot, hyphens, and underscores.
@@ -60,14 +66,17 @@ export async function POST(request: NextRequest) {
     });
     return response;
   }
-  if (!kioskAccessValid(request.cookies.get(kioskCookie)?.value)) {
+  const scope = request.cookies.get(kioskCookie)?.value;
+  if (!scope || !kioskAccessValid(scope)) {
     return screen("<p>등록 연결이 만료되었습니다. 운영자에게 새 연결 QR을 요청해 주세요.</p>", 403);
   }
   if (getString(data, "consent") !== "yes") return registration("연락처 사용 동의를 확인해 주세요.");
   try {
     const number = await registerPopupTicket(getString(data, "phone"));
-    return screen('<p role="status">등록이 완료되었습니다.</p><p class="number">' + number + "번</p>" +
-      '<p>운영자가 문자로 대기표를 안내합니다.</p><a class="next" href="' + kioskPath + '">다음 방문객 등록</a>');
+    return new NextResponse(null, {
+      status: 303,
+      headers: { Location: kioskPath + "?receipt=" + kioskReceipt(number, scope), "Cache-Control": "no-store" },
+    });
   } catch (error) {
     if (error instanceof CommerceError) return registration(error.message);
     throw error;

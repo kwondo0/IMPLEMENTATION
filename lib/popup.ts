@@ -65,6 +65,17 @@ export function kioskAccessValid(token?: string) {
   return timingSafeEqual(Buffer.from(signature), Buffer.from(digest("kiosk", expiry).toString("base64url")));
 }
 
+export function kioskReceipt(number: number, access: string) {
+  const text = String(number);
+  return text + "." + digest("kiosk-receipt", access + ":" + text).toString("base64url");
+}
+
+export function kioskReceiptNumber(receipt: string | null, access: string) {
+  if (!receipt || !/^[1-9]\d{0,14}\.[\w-]{43}$/.test(receipt)) return null;
+  const number = Number(receipt.split(".")[0]);
+  return timingSafeEqual(Buffer.from(receipt), Buffer.from(kioskReceipt(number, access))) ? number : null;
+}
+
 export async function popupOrigin() {
   const request = await headers();
   const host = request.get("host") ?? "localhost:3000";
@@ -84,7 +95,7 @@ export async function registerPopupTicket(rawPhone: string) {
     await PopupQueue.updateOne(key, { $inc: { revision: 1 } }, { session });
     const now = new Date();
     const existing = await PopupTicket.findOne({ phone, expiresAt: { $gt: now } }).sort({ number: -1 }).session(session);
-    if (existing && (existing.status === "waiting" || existing.status === "admitted"
+    if (existing && (existing.status === "waiting" || existing.status === "admitted" || existing.status === "transferred"
       || (existing.status === "called" && existing.callUntil && existing.callUntil > now))) {
       return existing.number;
     }
@@ -174,20 +185,38 @@ export async function getPopupTicket(token: string) {
   const ahead = status === "waiting"
     ? await PopupTicket.countDocuments({ number: { $lt: ticket.number }, ...activeWaiting(now) }) : 0;
   const pace = ahead ? await recentAdmissionPace(now) : null;
-  return { id, number: ticket.number, status, ahead, estimatedWait: formatPopupWait(ahead, pace) };
+  return { id, number: ticket.number, status, ahead, estimatedWait: formatPopupWait(ahead, pace),
+    ownerId: ticket.admittedUserId ?? ticket.transferredBy };
 }
 
-export async function getPopupQueue() {
+const popupQueuePageSize = 50;
+
+export function parsePopupQueuePage(value?: string) {
+  const page = Number(value);
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
+export function popupStaffPath(page: number) {
+  return page > 1 ? "/popup/staff?page=" + page : "/popup/staff";
+}
+
+export async function getPopupQueue(requestedPage: number) {
   await connectDB();
   const now = new Date();
-  return Promise.all([
-    PopupTicket.find(activeWaiting(now)).sort({ number: 1 }).limit(50).lean(),
+  const filter = activeWaiting(now);
+  const total = await PopupTicket.countDocuments(filter);
+  const pageCount = Math.max(1, Math.ceil(total / popupQueuePageSize));
+  const page = Math.min(requestedPage, pageCount);
+  const offset = (page - 1) * popupQueuePageSize;
+  const [waiting, admitted, skipped, pace] = await Promise.all([
+    PopupTicket.find(filter).sort({ number: 1 }).skip(offset).limit(popupQueuePageSize).lean(),
     PopupTicket.find({ status: { $in: ["admitted", "transferred"] }, expiresAt: { $gt: now } })
       .sort({ entrySmsAt: -1, number: -1 }).limit(50).lean(),
     PopupTicket.find({ status: "skipped", expiresAt: { $gt: now } })
       .sort({ skippedAt: -1 }).limit(50).lean(),
     recentAdmissionPace(now),
   ]);
+  return { waiting, admitted, skipped, pace, page, pageCount, offset, total };
 }
 
 export async function admitPopupTicket(scan: string, code: string) {

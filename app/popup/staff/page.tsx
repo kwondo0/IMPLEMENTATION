@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { admitPopupAction, recordEntrySmsAction, recordWaitingSmsAction, skipPopupAction } from "@/app/popup/actions";
 import { PopupRefresh } from "@/app/popup/refresh";
 import { PopupQr } from "@/app/popup/qr";
 import { SmsDraft } from "@/app/popup/staff/sms-draft";
 import { requireAdmin } from "@/lib/authz";
-import { formatPopupWait, getPopupQueue, kioskAccessToken, popupOrigin, popupToken, popupTokenId } from "@/lib/popup";
+import { formatPopupWait, getPopupQueue, kioskAccessToken, parsePopupQueuePage, popupOrigin, popupStaffPath, popupToken, popupTokenId } from "@/lib/popup";
 
 export const metadata = { title: "팝업 대기 운영", robots: { index: false, follow: false } };
 
@@ -11,9 +12,12 @@ function timeLabel(date: Date) {
   return date.toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
 }
 
-export default async function PopupStaff({ searchParams }: { searchParams: Promise<{ message?: string; scan?: string }> }) {
+export default async function PopupStaff({ searchParams }: { searchParams: Promise<{ message?: string; scan?: string; page?: string }> }) {
   await requireAdmin();
-  const [{ message, scan }, [waiting, admitted, skipped, pace], origin] = await Promise.all([searchParams, getPopupQueue(), popupOrigin()]);
+  const { message, scan, page: requestedPage } = await searchParams;
+  const [{ waiting, admitted, skipped, pace, page, pageCount, offset, total }, origin] = await Promise.all([
+    getPopupQueue(parsePopupQueuePage(requestedPage)), popupOrigin(),
+  ]);
   const scanned = typeof scan === "string" ? popupTokenId(scan, "admit") : null;
   const kiosk = "/popup/kiosk?access=" + kioskAccessToken();
   return (
@@ -38,19 +42,22 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
       </details>
       <section className="panel popup-panel">
         <h2>대기 목록</h2>
+        <p className="muted">전체 대기 {total}팀</p>
         {waiting.length ? waiting.map((ticket, index) => {
           const id = String(ticket._id);
           const link = origin + "/popup/ticket/" + popupToken(id);
           const prefix = "[마라톤 팝업] 대기번호 " + ticket.number + "번";
-          const next = index === 0;
+          const rank = offset + index;
+          const next = rank === 0;
           return <article className="popup-queue-item" key={id} aria-label={ticket.number + "번 방문객"}>
             <div className="popup-queue-heading">
               <strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
-              <span>{index + 1}번째 · {formatPopupWait(index, pace)}</span>
+              <span>{rank + 1}번째 · {formatPopupWait(rank, pace)}</span>
             </div>
             <div className="popup-actions">
               <form action={recordWaitingSmsAction}>
                 <input type="hidden" name="ticketId" value={id} />
+                <input type="hidden" name="page" value={page} />
                 <button className="button secondary" type="submit" disabled={Boolean(ticket.waitingSmsAt)}>대기순번 문자 보냄</button>
               </form>
               <form action={recordEntrySmsAction}>
@@ -77,6 +84,11 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
             </details>}
           </article>;
         }) : <p>대기 중인 방문객이 없습니다.</p>}
+        {pageCount > 1 && <nav className="popup-actions" aria-label="대기 목록 페이지">
+          {page > 1 && <Link className="button secondary" href={popupStaffPath(page - 1)}>이전 페이지</Link>}
+          <span>{page} / {pageCount}</span>
+          {page < pageCount && <Link className="button secondary" href={popupStaffPath(page + 1)}>다음 페이지</Link>}
+        </nav>}
       </section>
       {skipped.length > 0 && <section className="panel popup-panel">
         <h2>미응답</h2>

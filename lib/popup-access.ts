@@ -18,10 +18,10 @@ export function popupAccountFilter(userId: string) {
   };
 }
 
-export async function getPopupAccountAccess(userId?: string, session?: ClientSession) {
+export async function getPopupAccountAccess(userId?: string, session?: ClientSession, ticketId?: string) {
   if (!userId) return null;
   await connectDB();
-  const query = PopupTicket.findOne(popupAccountFilter(userId))
+  const query = PopupTicket.findOne({ ...popupAccountFilter(userId), ...(ticketId ? { _id: ticketId } : {}) })
     .sort({ number: -1 }).select("number status expiresAt").lean();
   return session ? query.session(session) : query;
 }
