@@ -45,7 +45,7 @@ export async function loginAction(formData: FormData) {
   const loginError = (message: string): never => {
     const params = new URLSearchParams({ message })
     if (returnPath.startsWith('/products/')) params.set('product', product)
-    if (returnPath === '/cart' || returnPath === '/orders') params.set('destination', destination)
+    if (returnPath === '/cart' || returnPath === '/orders' || returnPath === '/popup') params.set('destination', destination)
     redirect('/login?' + params.toString())
   }
   if (!email || !password)
@@ -94,7 +94,7 @@ export async function registerAction(formData: FormData) {
     throw error
   }
   try {
-    await signIn('credentials', { email, password, redirectTo: shoppingReturnPath(getString(formData, 'product')) })
+    await signIn('credentials', { email, password, redirectTo: shoppingReturnPath(getString(formData, 'product'), getString(formData, 'destination')) })
   } catch (error) {
     if (error instanceof AuthError)
       withMessage('/login', '가입은 완료되었습니다. 로그인해 주세요.')

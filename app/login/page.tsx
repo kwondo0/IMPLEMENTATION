@@ -11,7 +11,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const returnPath = shoppingReturnPath(product, destination);
   const session = await auth();
   if (session?.user) redirect(returnPath);
-  const signup = returnPath.startsWith("/products/") ? "/register?product=" + product : "/register";
+  const signup = returnPath.startsWith("/products/") ? "/register?product=" + product
+    : returnPath === "/popup" ? "/register?destination=popup" : "/register";
 
   return (
     <div className="container">
@@ -21,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         {typeof message === "string" && <p className="notice" role="alert">{message}</p>}
         <form className="form-grid" action={loginAction}>
           {returnPath.startsWith("/products/") && <input type="hidden" name="product" value={product} />}
-          {(returnPath === "/cart" || returnPath === "/orders") && <input type="hidden" name="destination" value={destination} />}
+          {(returnPath === "/cart" || returnPath === "/orders" || returnPath === "/popup") && <input type="hidden" name="destination" value={destination} />}
           <label>이메일<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
           <label>비밀번호<input name="password" type="password" autoComplete="current-password" maxLength={72} required /></label>
           <button className="button" type="submit">로그인</button>

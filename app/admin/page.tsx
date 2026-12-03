@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdmin } from "@/lib/authz";
 import { changeOrderStatusAction, createCouponAction, createProductAction, deleteProductAction, updateProductImageAction } from "@/app/actions";
 import { ProductImageInput } from "@/app/admin/product-image-input";
@@ -27,6 +28,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div className="container">
       <span className="eyebrow">Management</span><h1>관리자</h1>
       <p className="lead">상품·쿠폰을 관리하고 주문의 허용된 배송 상태를 변경합니다.</p>
+      <Link className="button secondary" href="/popup/staff">마라톤 팝업 대기 운영</Link>
       {typeof message === "string" && <p className={success ? "notice success" : "notice"} role={success ? "status" : "alert"}>{message}</p>}
       <div className="grid" style={{ alignItems: "start", marginTop: 24 }}>
         <section className="panel">

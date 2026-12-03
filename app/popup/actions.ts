@@ -1,0 +1,105 @@
+"use server";
+
+import mongoose from "mongoose";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { requireAdmin, requireUser } from "@/lib/authz";
+import { addCartItemsInSession } from "@/lib/cart";
+import { CommerceError } from "@/lib/commerce-error";
+import { getString } from "@/lib/format";
+import { marathonProducts } from "@/lib/marathon-products";
+import { connectDB } from "@/lib/mongodb";
+import { admitPopupTicket, callNextPopupTicket, getPopupTicket, kioskAccessValid, kioskCookie, popupCookie, popupOrigin, popupTokenId, registerPopupTicket } from "@/lib/popup";
+import { getProductForCart } from "@/lib/products";
+import { Cart } from "@/models/Cart";
+import { PopupTicket } from "@/models/PopupTicket";
+
+function message(path: string, text: string): never {
+  redirect(path + "?message=" + encodeURIComponent(text));
+}
+
+async function run<T>(path: string, action: () => Promise<T>) {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof CommerceError) message(path, error.message);
+    throw error;
+  }
+}
+
+export async function registerPopupAction(data: FormData) {
+  if (!kioskAccessValid((await cookies()).get(kioskCookie)?.value)) {
+    message("/popup/kiosk", "운영 화면에서 발급한 태블릿 연결 QR을 열어 주세요.");
+  }
+  if (getString(data, "consent") !== "yes") message("/popup/kiosk", "방문객의 연락처 사용 동의를 확인해 주세요.");
+  const token = await run("/popup/kiosk", () => registerPopupTicket(getString(data, "phone")));
+  redirect("/popup/kiosk?ticket=" + token);
+}
+
+export async function activatePopupKioskAction(data: FormData) {
+  const access = getString(data, "access");
+  if (!kioskAccessValid(access)) message("/popup/kiosk", "연결 링크가 만료되었습니다.");
+  (await cookies()).set(kioskCookie, access, {
+    httpOnly: true, sameSite: "lax", secure: (await popupOrigin()).startsWith("https:"), path: "/popup/kiosk",
+    maxAge: 4 * 60 * 60,
+  });
+  redirect("/popup/kiosk");
+}
+
+export async function callPopupAction() {
+  await requireAdmin();
+  const number = await run("/popup/staff", callNextPopupTicket);
+  message("/popup/staff", number + "번 방문객을 호출했습니다.");
+}
+
+export async function admitPopupAction(data: FormData) {
+  await requireAdmin();
+  const number = await run("/popup/staff", () => admitPopupTicket(getString(data, "scan"), getString(data, "code")));
+  message("/popup/staff", number + "번 입장을 확인했습니다.");
+}
+
+export async function enterPopupAction(data: FormData) {
+  const token = getString(data, "ticket");
+  if (!await getPopupTicket(token)) message("/popup", "유효한 대기표를 다시 열어 주세요.");
+  const jar = await cookies();
+  jar.set(popupCookie, token, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 12 * 60 * 60,
+    secure: (await popupOrigin()).startsWith("https:") });
+  redirect("/popup");
+}
+
+export async function movePopupCartAction(data: FormData) {
+  const user = await requireUser();
+  const id = popupTokenId((await cookies()).get(popupCookie)?.value);
+  if (!id) message("/popup", "입장 확인 후 가상 매장의 상품을 담을 수 있습니다.");
+  const selected = marathonProducts.map(({ id }) => ({ id, qty: Number(getString(data, id)) }))
+    .filter(({ qty }) => qty !== 0);
+  if (!selected.length || selected.some(({ qty }) => !Number.isInteger(qty) || qty < 1 || qty > 10)) {
+    message("/popup", "품목별로 1개부터 10개까지 선택해 주세요.");
+  }
+  await run("/popup", async () => {
+    await connectDB();
+    const ticket = await PopupTicket.findOne({ _id: id, expiresAt: { $gt: new Date() } }).lean();
+    if (ticket?.status === "transferred" && ticket.transferredBy === user.id) return;
+    if (ticket?.status !== "admitted") throw new CommerceError("입장 확인 후 가상 매장의 상품을 담을 수 있습니다.");
+    const items = await Promise.all(selected.map(async ({ id, qty }) => {
+      const product = await getProductForCart(id);
+      if (!product) throw new CommerceError("판매가 종료된 상품이 있습니다.");
+      return { productId: product._id, qty };
+    }));
+    await Cart.updateOne({ userId: user.id }, { $setOnInsert: { items: [] } }, { upsert: true });
+    await mongoose.connection.transaction(async (session) => {
+      const ticket = await PopupTicket.findOneAndUpdate(
+        { _id: id, status: "admitted", expiresAt: { $gt: new Date() } },
+        { $set: { status: "transferred", transferredBy: user.id } },
+        { session },
+      );
+      if (!ticket) {
+        const used = await PopupTicket.exists({ _id: id, status: "transferred", transferredBy: user.id }).session(session);
+        if (used) return;
+        throw new CommerceError("입장권을 이미 사용했거나 만료되었습니다.");
+      }
+      await addCartItemsInSession(user.id, items, session);
+    });
+  });
+  message("/cart", "팝업 상품을 장바구니에 담았습니다.");
+}

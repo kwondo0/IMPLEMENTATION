@@ -27,5 +27,6 @@ export function shoppingReturnPath(product: unknown, destination: unknown = "") 
   if (typeof product === "string" && /^[a-f\d]{24}$/i.test(product)) return "/products/" + product;
   if (destination === "cart") return "/cart";
   if (destination === "orders") return "/orders";
+  if (destination === "popup") return "/popup";
   return "/products";
 }
