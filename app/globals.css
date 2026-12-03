@@ -302,6 +302,8 @@ h1 { line-height: 1.14; }
 .popup-summary li { display: flex; justify-content: space-between; gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--line); }
 .popup-number { font-size: clamp(40px, 10vw, 76px); font-weight: 800; line-height: 1; color: #176a48; }
 .popup-status, .popup-code { font-size: 21px; font-weight: 750; }
+.popup-entry-ready { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid #8cbda4; border-radius: 12px; color: #123e2e; background: #e3f5e9; }
+.popup-entry-ready .popup-status { font-size: clamp(26px, 5vw, 36px); }
 .popup-code { letter-spacing: .22em; }
 .popup-qr { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; }
 .popup-consent { display: flex; align-items: flex-start; gap: 9px; }
