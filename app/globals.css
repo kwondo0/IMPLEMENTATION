@@ -269,37 +269,11 @@ h1 { line-height: 1.14; }
 @media (prefers-reduced-motion: reduce) {
   .collection-photo img, .store-product, .store-product img { transition: none; }
 }
-.popup-page, .popup-console { display: grid; gap: 24px; padding-block: 28px 60px; }
+.popup-console { display: grid; gap: 24px; padding-block: 28px 60px; }
 .popup-narrow { max-width: 620px; margin-block: 32px 64px; }
-.popup-hero { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: clamp(18px, 4vw, 38px); border-radius: 26px; color: #163c2e; background: #fff0a7; }
-.popup-hero h1 { font-size: clamp(30px, 6vw, 66px); letter-spacing: -.06em; }
-.popup-hero p { margin-block: 8px 18px; word-break: keep-all; }
-.popup-hero img { width: clamp(74px, 21vw, 170px); height: auto; mix-blend-mode: multiply; }
 .popup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.popup-shop-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.popup-map { position: relative; display: grid; grid-template-areas: "wear gear" "finish gear" "entrance checkout" "tip tip"; grid-template-columns: 1fr 1fr; gap: 14px; padding: clamp(12px, 4vw, 32px); border: 2px solid #bdbc9f; border-radius: 24px; background-color: #f0ecd9; background-image: linear-gradient(#d9d4bd 1px, transparent 1px), linear-gradient(90deg, #d9d4bd 1px, transparent 1px); background-size: 28px 28px; box-shadow: inset 0 0 0 5px #fff9; }
-.popup-zone { position: relative; display: flex; flex-direction: column; justify-content: end; align-items: flex-start; gap: 4px; min-width: 0; min-height: 118px; padding: 12px; border: 1px solid #9da995; border-radius: 13px; background: #fcfff1; color: #143528; text-align: left; cursor: pointer; }
-.popup-zone strong { font-size: clamp(15px, 2vw, 22px); }
-.popup-zone small { font-size: 12px; }
-.popup-zone[aria-pressed="true"] { outline: 3px solid #176a48; outline-offset: -3px; }
-.popup-avatar { position: absolute; top: 9px; right: 10px; mix-blend-mode: multiply; }
-.popup-zone-wear { grid-area: wear; background: #f9e696; }
-.popup-zone-gear { grid-area: gear; background: #dbeed3; }
-.popup-zone-finish { grid-area: finish; background: #f9d7c9; }
-.popup-zone-entrance { grid-area: entrance; }
-.popup-zone-checkout { grid-area: checkout; }
-.popup-map-tip { grid-area: tip; margin: 0; padding: 9px 12px; border-radius: 8px; background: #183f30; color: #fff; }
-.popup-shelf, .popup-panel { display: grid; gap: 14px; align-content: start; }
-.popup-shelf p, .popup-panel p { margin: 0; }
-.popup-shelf-item { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding-block: 10px; border-top: 1px solid var(--line); }
-.popup-shelf-item p { font-size: 13px; color: var(--muted); }
-.popup-thumb { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 8px; }
-.popup-thumb img { object-fit: contain; }
-.popup-quantity { display: flex; align-items: center; gap: 5px; }
-.popup-quantity button { border: 1px solid #a7b9a8; border-radius: 6px; min-width: 32px; min-height: 36px; cursor: pointer; background: #eff7ef; }
-.popup-quantity button:disabled { opacity: .48; cursor: default; }
-.popup-summary { padding: 0; list-style: none; }
-.popup-summary li { display: flex; justify-content: space-between; gap: 8px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.popup-panel { display: grid; gap: 14px; align-content: start; }
+.popup-panel p { margin: 0; }
 .popup-number { font-size: clamp(40px, 10vw, 76px); font-weight: 800; line-height: 1; color: #176a48; }
 .popup-status, .popup-code { font-size: 21px; font-weight: 750; }
 .popup-entry-ready { display: grid; gap: 6px; padding: 16px 18px; border: 1px solid #8cbda4; border-radius: 12px; color: #123e2e; background: #e3f5e9; }
@@ -320,6 +294,3 @@ h1 { line-height: 1.14; }
 .popup-queue-item summary, .popup-console summary { cursor: pointer; }
 .popup-queue-item textarea { display: block; width: 100%; margin-block: 8px; padding: 10px; overflow-wrap: anywhere; }
 .popup-queue-item .muted { margin-top: 6px; }
-@media (max-width: 810px) {
-  .popup-shop-layout { grid-template-columns: minmax(0, 1fr); }
-}

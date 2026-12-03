@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Form from "next/form";
 import { notFound } from "next/navigation";
+import { PopupRefresh } from "@/app/popup/refresh";
 import { ProductGrid, StoreIcon } from "@/app/storefront";
 import { storefrontCategories, type Category } from "@/lib/catalog";
 import { getPopupViewer } from "@/lib/popup-access";
@@ -37,10 +38,10 @@ export async function CatalogView({ category, pathname, search }: {
 
   return (
     <div className="container catalog">
+      {category === "popup" && access && <PopupRefresh expiresAt={access.expiresAt.getTime()} />}
       <nav className="breadcrumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden="true">/</span><span>{current?.label ?? "전체 상품"}</span></nav>
       <header className={category === "popup" ? "catalog-head marathon-hero" : "catalog-head"}>
         <div><h1>{current?.label ?? "전체 상품"}</h1>{current && <p className="muted">{current.description}</p>}
-          {category === "popup" && <Link className="button secondary" href="/popup">가상 매장 입구</Link>}
         </div>
         {category === "popup" && <Image src="/store/marathon/mascot.webp" alt="초록 선글라스를 쓰고 빨간 하트를 안은 선하트 캐릭터" width={132} height={132} />}
       </header>

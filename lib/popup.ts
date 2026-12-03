@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { headers } from "next/headers";
 import { CommerceError } from "@/lib/commerce-error";
 import { connectDB } from "@/lib/mongodb";
+import { getPopupAccountClosure } from "@/lib/popup-access";
 import { PopupQueue, PopupTicket } from "@/models/PopupTicket";
 
 export const popupCookie = "securecommerce-popup";
@@ -95,7 +96,10 @@ export async function registerPopupTicket(rawPhone: string) {
     await PopupQueue.updateOne(key, { $inc: { revision: 1 } }, { session });
     const now = new Date();
     const existing = await PopupTicket.findOne({ phone, expiresAt: { $gt: now } }).sort({ number: -1 }).session(session);
-    if (existing && (existing.status === "waiting" || existing.status === "admitted" || existing.status === "transferred"
+    if (existing?.status === "revoked" || existing?.status === "purchased") {
+      throw new CommerceError("이 번호의 팝업 이용이 종료되었습니다. 현장 직원에게 문의해 주세요.");
+    }
+    if (existing && (["waiting", "admitted", "transferred"].includes(existing.status)
       || (existing.status === "called" && existing.callUntil && existing.callUntil > now))) {
       return existing.number;
     }
@@ -180,13 +184,16 @@ export async function getPopupTicket(token: string) {
   const now = new Date();
   const ticket = await PopupTicket.findOne({ _id: id, expiresAt: { $gt: now } }).lean();
   if (!ticket) return null;
-  const status: typeof ticket.status | "missed" = ticket.status === "called" && (!ticket.callUntil || ticket.callUntil <= now)
-    ? "missed" : ticket.status;
+  const ownerId = ticket.admittedUserId ?? ticket.transferredBy;
+  const closure = ownerId && (ticket.status === "admitted" || ticket.status === "transferred")
+    ? await getPopupAccountClosure(ownerId) : null;
+  const status: typeof ticket.status | "missed" = closure ?? (ticket.status === "called" && (!ticket.callUntil || ticket.callUntil <= now)
+    ? "missed" : ticket.status);
   const ahead = status === "waiting"
     ? await PopupTicket.countDocuments({ number: { $lt: ticket.number }, ...activeWaiting(now) }) : 0;
   const pace = ahead ? await recentAdmissionPace(now) : null;
   return { id, number: ticket.number, status, ahead, estimatedWait: formatPopupWait(ahead, pace),
-    ownerId: ticket.admittedUserId ?? ticket.transferredBy };
+    ownerId };
 }
 
 const popupQueuePageSize = 50;

@@ -11,9 +11,11 @@ const label = {
   waiting: "입장 대기 중",
   called: "지금 입장하세요",
   admitted: "지금 입장하세요",
-  transferred: "가상 매장 상품을 장바구니에 담았습니다",
+  transferred: "팝업 쇼핑을 계속할 수 있습니다",
   missed: "입장 호출 시간이 지났습니다",
   skipped: "미응답으로 대기가 종료되었습니다",
+  revoked: "팝업 접근 권한이 종료되었습니다",
+  purchased: "팝업 구매를 완료했습니다",
 };
 
 export default async function TicketPage({ params }: { params: Promise<{ token: string }> }) {
@@ -24,7 +26,7 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
   return (
     <div className="container popup-narrow">
       <section className="panel popup-panel">
-        {["waiting", "called"].includes(ticket.status) && <PopupRefresh />}
+        {["waiting", "called", "admitted", "transferred"].includes(ticket.status) && <PopupRefresh />}
         <h1>마라톤 팝업 대기표</h1>
         <p className="popup-number">{ticket.number}번</p>
         <div role="status" className={ready ? "popup-entry-ready" : undefined}>
@@ -45,9 +47,8 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
           <p className="popup-code">{admissionCode(ticket.id)}</p>
         </>}
         {(ticket.status === "missed" || ticket.status === "skipped") && <p>현장 등록 태블릿에서 새 대기표를 발급받으세요.</p>}
-        {ticket.status === "transferred"
-          ? <Link className="button" href="/cart">장바구니 보기</Link>
-          : ticket.status === "admitted" && <form action={enterPopupAction}>
+        {ticket.status === "purchased" && <Link className="button secondary" href="/orders">주문 내역 보기</Link>}
+        {(ticket.status === "admitted" || ticket.status === "transferred") && <form action={enterPopupAction}>
             <input type="hidden" name="ticket" value={token} />
             <button className="button" type="submit">팝업 쇼핑 시작</button>
           </form>}

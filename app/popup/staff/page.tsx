@@ -25,7 +25,10 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
       <PopupRefresh every={5_000} />
       <header className="section-head">
         <div><h1>마라톤 팝업 운영</h1><p>아이폰 메시지 앱에서 직접 전송한 뒤 이 화면에 발송을 기록하세요.</p></div>
-        <a className="button secondary" href={kiosk} target="_blank" rel="noopener noreferrer">등록 전용 화면 열기</a>
+        <div className="popup-actions">
+          <Link className="button secondary" href="/popup/staff/access">팝업 접근 권한 관리</Link>
+          <a className="button secondary" href={kiosk} target="_blank" rel="noopener noreferrer">등록 전용 화면 열기</a>
+        </div>
       </header>
       {typeof message === "string" && <p className="notice" role="status">{message}</p>}
       {scanned && <section className="panel popup-panel">

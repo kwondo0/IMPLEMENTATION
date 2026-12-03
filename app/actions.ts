@@ -175,7 +175,7 @@ export async function payOrderAction(formData: FormData) {
   if (!/^[a-f\d]{24}$/i.test(orderId))
     withMessage('/orders', '주문을 찾을 수 없습니다.')
   await handleCommerceAction('/orders/' + orderId, async () => {
-    await payOrder(orderId, user.id)
+    if (await payOrder(orderId, user.id)) revalidatePath('/', 'layout')
     redirect(
       `/orders/${orderId}?message=${encodeURIComponent('모의 결제가 완료되었습니다.')}`,
     )

@@ -3,7 +3,7 @@ import { model, models, Schema, type Model } from "mongoose";
 type TicketFields = {
   number: number;
   phone: string;
-  status: "waiting" | "called" | "admitted" | "transferred" | "skipped";
+  status: "waiting" | "called" | "admitted" | "transferred" | "skipped" | "revoked" | "purchased";
   callUntil?: Date;
   waitingSmsAt?: Date;
   entrySmsAt?: Date;
@@ -16,7 +16,7 @@ type TicketFields = {
 const ticketSchema = new Schema<TicketFields>({
   number: { type: Number, required: true, unique: true },
   phone: { type: String, required: true },
-  status: { type: String, enum: ["waiting", "called", "admitted", "transferred", "skipped"], required: true },
+  status: { type: String, enum: ["waiting", "called", "admitted", "transferred", "skipped", "revoked", "purchased"], required: true },
   callUntil: Date,
   waitingSmsAt: Date,
   entrySmsAt: Date,

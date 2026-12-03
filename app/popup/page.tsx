@@ -1,22 +1,11 @@
-import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { claimPopupAction, keepCurrentPopupAccess } from "@/app/popup/actions";
-import { PopupRefresh } from "@/app/popup/refresh";
-import { PopupShop } from "@/app/popup/shop";
-import { marathonProducts } from "@/lib/marathon-products";
-import { getPopupTicket, popupCookie, popupToken } from "@/lib/popup";
+import { getPopupTicket, popupCookie } from "@/lib/popup";
 import { getPopupViewer } from "@/lib/popup-access";
-import { getFeaturedProducts } from "@/lib/products";
 
-export const metadata = { title: "선하트 가상 팝업" };
-
-const shelf = {
-  "race-shirt": "wear", "running-cap": "wear", "crew-socks": "wear", headband: "wear",
-  "soft-flask": "gear", "waist-belt": "gear", "sport-towel": "gear", "bib-clips": "gear", "sport-glasses": "gear",
-  "finisher-medal": "finish", "gear-bag": "finish", "sticker-set": "finish",
-} as const;
+export const metadata = { title: "팝업 입장 확인" };
 
 export default async function PopupPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   const token = (await cookies()).get(popupCookie)?.value;
@@ -45,30 +34,5 @@ export default async function PopupPage({ searchParams }: { searchParams: Promis
       </div>
     );
   }
-  const products = await getFeaturedProducts("popup");
-  const ticketPath = "/popup/ticket/" + popupToken(String(access._id));
-  const mapProducts = products.map((product) => {
-    const slug = marathonProducts.find((item) => item.id === product.id)?.image.split("/").at(-1)?.split(".")[0];
-    return { ...product, zone: shelf[slug as keyof typeof shelf] ?? "gear" };
-  });
-  return (
-    <div className="container popup-page">
-      <PopupRefresh expiresAt={access.expiresAt.getTime()} />
-      <header className="popup-hero">
-        <div>
-          <h1>선하트 가상 팝업</h1>
-          <p>가상 매대에서 마라톤 굿즈를 고르고 SecureCommerce에서 주문하세요.</p>
-          <div className="popup-actions">
-            <Link className="button secondary" href="/category/popup">상품 목록</Link>
-            <Link className="button secondary" href={ticketPath}>대기표 {access.number}번</Link>
-            {session?.user?.role === "admin" && <Link className="button secondary" href="/popup/staff">팝업 운영</Link>}
-          </div>
-        </div>
-        <Image src="/store/marathon/mascot.webp" alt="" width={170} height={170} />
-      </header>
-      {typeof message === "string" && <p className="notice" role="status">{message}</p>}
-      <PopupShop key={String(access._id)} products={mapProducts} ticketId={String(access._id)} ticketNumber={access.number}
-        transferred={access.status === "transferred"} ticketPath={ticketPath} />
-    </div>
-  );
+  redirect("/category/popup");
 }

@@ -39,7 +39,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                   {item.available ? <Link className="text-link" href={"/products/" + item.productId}>{item.name}</Link> : <strong>{item.name}</strong>}
                   <p className="muted">{item.available && formatWon(item.unitPrice) + " · "}{item.qty}개</p>
                   {item.qty > item.availableStock && <p className="item-warning">{item.popupLocked
-                    ? "입장권을 다시 연결하거나 이 상품을 삭제해 주세요."
+                    ? "팝업 구매 권한을 확인하거나 이 상품을 삭제해 주세요."
                     : item.availableStock ? "현재 최대 " + item.availableStock + "개 구매 가능" : item.available ? "품절" : "판매 종료"}</p>}
                   <div className="cart-item-controls">
                     {item.availableStock > 0 && <form className="inline-form" action={updateCartItemAction}>

@@ -87,7 +87,8 @@ export const marathonProducts = [
   },
 ] satisfies CatalogProduct[];
 
-const marathonProductIds = new Set(marathonProducts.map(({ id }) => id));
+export const popupProductIds = marathonProducts.map(({ id }) => id);
+const marathonProductIds = new Set(popupProductIds);
 
 export function isMarathonProduct(id: string) {
   return marathonProductIds.has(id.toLowerCase());

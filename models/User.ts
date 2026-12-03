@@ -5,6 +5,9 @@ const userSchema = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ["user", "admin"], default: "user", required: true },
+  popupRevokedAt: Date,
+  popupPurchasedAt: Date,
+  popupCheckoutRevision: Number,
 }, { timestamps: true });
 
 type UserFields = {
@@ -12,6 +15,9 @@ type UserFields = {
   email: string;
   passwordHash: string;
   role: "user" | "admin";
+  popupRevokedAt?: Date;
+  popupPurchasedAt?: Date;
+  popupCheckoutRevision?: number;
 };
 
 export const User = (models.User as Model<UserFields> | undefined) ?? model<UserFields>("User", userSchema);

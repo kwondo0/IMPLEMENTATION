@@ -3,8 +3,10 @@ import type { ClientSession } from "mongoose";
 import { CommerceError } from "@/lib/commerce-error";
 import { useCoupon } from "@/lib/coupons";
 import { connectDB } from "@/lib/mongodb";
-import { isMarathonProduct } from "@/lib/marathon-products";
-import { requirePopupPurchase } from "@/lib/popup-access";
+import { isMarathonProduct, popupProductIds } from "@/lib/marathon-products";
+import { finishPopupPurchase, lockPopupCheckout, popupOwnerFilter } from "@/lib/popup-access";
+import { PopupTicket } from "@/models/PopupTicket";
+import { User } from "@/models/User";
 import { Cart } from "@/models/Cart";
 import { Coupon } from "@/models/Coupon";
 import { Order } from "@/models/Order";
@@ -21,7 +23,12 @@ export async function createOrder(userId: string, couponId?: string) {
       const cart = await Cart.findOne({ userId }).session(session);
       if (!cart || cart.items.length === 0) throw new CommerceError("장바구니가 비었습니다.");
       if (cart.items.some((item) => isMarathonProduct(String(item.productId)))) {
-        await requirePopupPurchase(userId, session);
+        await lockPopupCheckout(userId, session);
+        const pending = await Order.find(popupPendingFilter(userId)).session(session).lean();
+        if (pending.some((order) => Date.now() - order.createdAt.getTime() <= paymentWindowMs)) {
+          throw new CommerceError("이미 결제 대기 중인 팝업 주문이 있습니다. 주문 내역에서 결제하거나 취소해 주세요.");
+        }
+        for (const order of pending) await cancelOrderInSession(String(order._id), userId, session, ["PENDING"]);
       }
 
       const items: { productId: mongoose.Types.ObjectId; name: string; price: number; qty: number }[] = [];
@@ -60,6 +67,11 @@ export async function createOrder(userId: string, couponId?: string) {
   } finally {
     await session.endSession();
   }
+}
+
+const paymentWindowMs = 15 * 60 * 1000;
+function popupPendingFilter(userId: string) {
+  return { userId, status: "PENDING", "items.productId": { $in: popupProductIds } };
 }
 
 async function cancelOrderInSession(orderId: string, userId: string, session: ClientSession, allowedStatuses: string[]) {
@@ -105,20 +117,19 @@ export async function cancelOrder(orderId: string, userId: string) {
 export async function payOrder(orderId: string, userId: string) {
   await connectDB();
   const session = await mongoose.startSession();
-  let expired: boolean | undefined;
+  let result: { expired: boolean; popup: boolean } | undefined;
   try {
-    expired = await session.withTransaction(async () => {
+    result = await session.withTransaction(async () => {
       const order = await Order.findOne({ _id: orderId, userId }).session(session);
       if (!order) throw new CommerceError("주문을 찾을 수 없습니다.");
       if (order.status !== "PENDING") throw new CommerceError("결제할 수 없는 주문 상태입니다.");
 
-      if (Date.now() - order.createdAt.getTime() > 15 * 60 * 1000) {
+      if (Date.now() - order.createdAt.getTime() > paymentWindowMs) {
         await cancelOrderInSession(orderId, userId, session, ["PENDING"]);
-        return true;
+        return { expired: true, popup: false };
       }
-      if (order.items.some((item) => isMarathonProduct(String(item.productId)))) {
-        await requirePopupPurchase(userId, session);
-      }
+      const popup = order.items.some((item) => isMarathonProduct(String(item.productId)));
+      if (popup) await lockPopupCheckout(userId, session);
 
       const updated = await Order.findOneAndUpdate(
         { _id: orderId, userId, status: "PENDING" },
@@ -126,12 +137,43 @@ export async function payOrder(orderId: string, userId: string) {
         { new: true, session },
       );
       if (!updated) throw new CommerceError("주문 상태가 이미 변경되었습니다.");
-      return false;
+      if (popup) {
+        await finishPopupPurchase(userId, session);
+        await cancelPendingPopupOrders(userId, session);
+      }
+      return { expired: false, popup };
     });
   } finally {
     await session.endSession();
   }
-  if (expired) throw new CommerceError("결제 시간이 지나 주문이 취소되었습니다.");
+  if (result?.expired) throw new CommerceError("결제 시간이 지나 주문이 취소되었습니다.");
+  return result?.popup ?? false;
+}
+
+async function cancelPendingPopupOrders(userId: string, session: ClientSession) {
+  const pending = await Order.find(popupPendingFilter(userId)).select("_id").session(session).lean();
+  for (const order of pending) await cancelOrderInSession(String(order._id), userId, session, ["PENDING"]);
+}
+
+export async function revokePopupAdmission(ticketId: string) {
+  if (!/^[0-9a-f]{24}$/.test(ticketId)) throw new CommerceError("입장권을 확인해 주세요.");
+  await connectDB();
+  return mongoose.connection.transaction(async (session) => {
+    const valid = { _id: ticketId, status: { $in: ["admitted", "transferred"] }, expiresAt: { $gt: new Date() } };
+    const ticket = await PopupTicket.findOneAndUpdate(valid, { $set: { status: "revoked" } }, { session });
+    if (!ticket) throw new CommerceError("이미 종료됐거나 만료된 입장권입니다.");
+    const owner = ticket.admittedUserId ?? ticket.transferredBy;
+    if (owner) {
+      await User.updateOne({ _id: owner }, { $set: { popupRevokedAt: new Date() } }, { session });
+      await PopupTicket.updateMany(
+        { ...popupOwnerFilter(owner), status: { $in: ["admitted", "transferred"] } },
+        { $set: { status: "revoked" } },
+        { session },
+      );
+      await cancelPendingPopupOrders(owner, session);
+    }
+    return ticket.number;
+  });
 }
 
 export async function changeOrderStatus(orderId: string, from: string, to: string) {
