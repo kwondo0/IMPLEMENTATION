@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import Form from "next/form";
 import { ProductGrid, StoreIcon } from "@/app/storefront";
 import { categories, type Category } from "@/lib/catalog";
@@ -31,7 +32,10 @@ export async function CatalogView({ category, pathname, search }: {
   return (
     <div className="container catalog">
       <nav className="breadcrumb" aria-label="현재 위치"><Link href="/">홈</Link><span aria-hidden="true">/</span><span>{current?.label ?? "전체 상품"}</span></nav>
-      <header className="catalog-head"><h1>{current?.label ?? "전체 상품"}</h1>{current && <p className="muted">{current.description}</p>}</header>
+      <header className={category === "popup" ? "catalog-head marathon-hero" : "catalog-head"}>
+        <div><h1>{current?.label ?? "전체 상품"}</h1>{current && <p className="muted">{current.description}</p>}</div>
+        {category === "popup" && <Image src="/store/marathon/mascot.webp" alt="초록 선글라스를 쓰고 빨간 하트를 안은 선하트 캐릭터" width={132} height={132} />}
+      </header>
       <nav className="catalog-tabs" aria-label="카테고리 필터">
         {tabs.map((tab) => (
           <Link key={tab.id} href={(tab.id ? "/category/" + tab.id : "/products") + suffix} aria-current={tab.id === (category ?? "") ? "page" : undefined}>{tab.label}</Link>

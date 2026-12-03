@@ -1,7 +1,10 @@
+import { marathonProducts } from "@/lib/marathon-products";
+
 export const categories = [
   { id: "desk", label: "데스크", description: "일하는 공간을 편하게 만드는 도구" },
   { id: "living", label: "리빙", description: "매일 손이 가는 생활용품" },
   { id: "stationery", label: "문구", description: "기록하는 시간을 위한 물건" },
+  { id: "popup", label: "마라톤 팝업", description: "출발선에서 완주까지 함께하는 선하트 러닝 굿즈" },
 ] as const;
 
 export type Category = (typeof categories)[number]["id"];
@@ -12,6 +15,8 @@ export type ProductInfo = {
   image: string;
   specs: ReadonlyArray<readonly [string, string]>;
 };
+
+export type CatalogProduct = ProductInfo & { id: string; name: string; price: number; stock: number };
 
 export const collection = [
   {
@@ -42,7 +47,8 @@ export const collection = [
     image: "/store/notebook.webp",
     specs: [["크기", "A5 (148 × 210 mm)"], ["구성", "무지 160쪽"], ["내지", "미색지 100 g/m²"], ["표지", "차콜 리넨 하드커버"]],
   },
-] satisfies Array<ProductInfo & { id: string; name: string; price: number; stock: number }>;
+  ...marathonProducts,
+] satisfies CatalogProduct[];
 
 export function categoryLabel(id?: string) {
   return categories.find((category) => category.id === id)?.label ?? "기타";

@@ -40,6 +40,7 @@ export default async function HomePage() {
                 <span className="collection-copy"><strong>{category.label}</strong><span>{category.description}</span></span>
                 <span className="collection-arrow" aria-hidden="true">↗</span>
                 {product && <span className="collection-photo"><ProductImage product={product} sizes="(max-width: 680px) 145px, 33vw" decorative /></span>}
+                {category.id === "popup" && <span className="collection-photo marathon-photo"><Image src="/store/marathon/mascot.webp" alt="" fill sizes="(max-width: 680px) 145px, 25vw" /></span>}
               </Link>
             );
           })}

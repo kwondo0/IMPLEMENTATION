@@ -13,7 +13,8 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const [product, session] = await Promise.all([getProduct(id), auth()]);
   if (!product) notFound();
-  const related = (await getFeaturedProducts()).filter((item) => item.id !== product.id).slice(0, 3);
+  const related = (await getFeaturedProducts(product.category === "popup" ? "popup" : undefined))
+    .filter((item) => item.id !== product.id).slice(0, 3);
 
   return (
     <div className="container">

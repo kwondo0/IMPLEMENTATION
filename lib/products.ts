@@ -1,5 +1,5 @@
 import { connectDB } from "@/lib/mongodb";
-import { collection, type ProductInfo } from "@/lib/catalog";
+import { collection, type Category, type ProductInfo } from "@/lib/catalog";
 import { Product } from "@/models/Product";
 import type { Types } from "mongoose";
 
@@ -12,7 +12,7 @@ export type ProductSummary = {
 
 type StoredProduct = { _id: unknown; name: string; price: number; stock: number; deletedAt?: Date; imageVersion?: string };
 
-const featuredIds = collection.map((item) => item.id);
+const catalogIds = new Set(collection.map((item) => item.id));
 
 export function productImageSource(id: string, version?: string) {
   if (version) return "/media/products/" + id + "/" + version;
@@ -33,22 +33,23 @@ export async function getProducts(): Promise<ProductSummary[]> {
   const documents = await Product.find().sort({ createdAt: -1, _id: -1 }).lean();
   const stored = new Map(documents.map((product) => [String(product._id), product]));
   const featured = summarizeCollection(stored);
-  const otherProducts = documents.filter((product) => !product.deletedAt && !featuredIds.includes(String(product._id)));
+  const otherProducts = documents.filter((product) => !product.deletedAt && !catalogIds.has(String(product._id)));
   return [...featured, ...otherProducts.map(toProductSummary)];
 }
 
-function summarizeCollection(stored: Map<string, StoredProduct>): ProductSummary[] {
-  return collection.flatMap((item): ProductSummary[] => {
+function summarizeCollection(stored: Map<string, StoredProduct>, items = collection): ProductSummary[] {
+  return items.flatMap((item): ProductSummary[] => {
     const product = stored.get(item.id);
     if (product?.deletedAt) return [];
     return [product ? toProductSummary(product) : item];
   });
 }
 
-export async function getFeaturedProducts(): Promise<ProductSummary[]> {
+export async function getFeaturedProducts(category?: Category): Promise<ProductSummary[]> {
+  const featured = collection.filter((item) => category ? item.category === category : item.category !== "popup");
   await connectDB();
-  const documents = await Product.find({ _id: { $in: featuredIds } }).lean();
-  return summarizeCollection(new Map(documents.map((product) => [String(product._id), product])));
+  const documents = await Product.find({ _id: { $in: featured.map((item) => item.id) } }).lean();
+  return summarizeCollection(new Map(documents.map((product) => [String(product._id), product])), featured);
 }
 
 export async function getProduct(id: string): Promise<ProductSummary | null> {
