@@ -10,7 +10,7 @@ import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
 import { marathonProducts } from "@/lib/marathon-products";
 import { connectDB } from "@/lib/mongodb";
-import { admitPopupTicket, callNextPopupTicket, getPopupTicket, kioskAccessValid, kioskCookie, popupCookie, popupOrigin, popupTokenId, registerPopupTicket } from "@/lib/popup";
+import { admitPopupTicket, getPopupTicket, markPopupEntrySms, markPopupWaitingSms, popupCookie, popupOrigin, popupTokenId } from "@/lib/popup";
 import { getPopupAccountAccess, popupAccountFilter, popupAccessMessage } from "@/lib/popup-access";
 import { getProductForCart } from "@/lib/products";
 import { Cart } from "@/models/Cart";
@@ -29,29 +29,16 @@ async function run<T>(path: string, action: () => Promise<T>) {
   }
 }
 
-export async function registerPopupAction(data: FormData) {
-  if (!kioskAccessValid((await cookies()).get(kioskCookie)?.value)) {
-    message("/popup/kiosk", "운영 화면에서 발급한 태블릿 연결 QR을 열어 주세요.");
-  }
-  if (getString(data, "consent") !== "yes") message("/popup/kiosk", "방문객의 연락처 사용 동의를 확인해 주세요.");
-  const token = await run("/popup/kiosk", () => registerPopupTicket(getString(data, "phone")));
-  redirect("/popup/kiosk?ticket=" + token);
-}
-
-export async function activatePopupKioskAction(data: FormData) {
-  const access = getString(data, "access");
-  if (!kioskAccessValid(access)) message("/popup/kiosk", "연결 링크가 만료되었습니다.");
-  (await cookies()).set(kioskCookie, access, {
-    httpOnly: true, sameSite: "lax", secure: (await popupOrigin()).startsWith("https:"), path: "/popup/kiosk",
-    maxAge: 4 * 60 * 60,
-  });
-  redirect("/popup/kiosk");
-}
-
-export async function callPopupAction() {
+export async function recordWaitingSmsAction(data: FormData) {
   await requireAdmin();
-  const number = await run("/popup/staff", callNextPopupTicket);
-  message("/popup/staff", number + "번 방문객을 호출했습니다.");
+  const number = await run("/popup/staff", () => markPopupWaitingSms(getString(data, "ticketId")));
+  message("/popup/staff", number + "번 대기 안내 문자 발송을 기록했습니다.");
+}
+
+export async function recordEntrySmsAction(data: FormData) {
+  await requireAdmin();
+  const number = await run("/popup/staff", () => markPopupEntrySms(getString(data, "ticketId")));
+  message("/popup/staff", number + "번을 입장함으로 옮겼습니다.");
 }
 
 export async function admitPopupAction(data: FormData) {

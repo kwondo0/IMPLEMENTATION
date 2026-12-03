@@ -8,7 +8,7 @@ import { PopupQueue, PopupTicket } from "@/models/PopupTicket";
 export const popupCookie = "securecommerce-popup";
 export const kioskCookie = "securecommerce-popup-kiosk";
 const ticketDuration = 12 * 60 * 60 * 1000;
-const callDuration = 3 * 60 * 1000;
+export const popupMinutesPerTeam = 3;
 
 function digest(purpose: string, id: string) {
   const secret = process.env.AUTH_SECRET;
@@ -65,32 +65,58 @@ export async function registerPopupTicket(rawPhone: string) {
     const existing = await PopupTicket.findOne({ phone, expiresAt: { $gt: now } }).sort({ number: -1 }).session(session);
     if (existing && (existing.status === "waiting" || existing.status === "admitted"
       || (existing.status === "called" && existing.callUntil && existing.callUntil > now))) {
-      return popupToken(String(existing._id));
+      return existing.number;
     }
     const queue = await PopupQueue.findOneAndUpdate(key, { $inc: { lastNumber: 1 } }, { new: true, session }).orFail();
     const [ticket] = await PopupTicket.create([{
       number: queue.lastNumber, phone, status: "waiting", expiresAt: new Date(now.getTime() + ticketDuration),
     }], { session });
-    return popupToken(String(ticket._id));
+    return ticket.number;
   });
 }
 
-export async function callNextPopupTicket() {
+function activeWaiting(now: Date) {
+  return {
+    expiresAt: { $gt: now },
+    $or: [{ status: "waiting" }, { status: "called", callUntil: { $gt: now } }],
+  };
+}
+
+export async function markPopupWaitingSms(id: string) {
+  if (!/^[0-9a-f]{24}$/.test(id)) throw new CommerceError("대기표를 확인해 주세요.");
+  await connectDB();
+  const now = new Date();
+  const ticket = await PopupTicket.findOneAndUpdate(
+    { _id: id, ...activeWaiting(now), waitingSmsAt: { $exists: false } },
+    { $set: { waitingSmsAt: now } },
+  );
+  if (ticket) return ticket.number;
+  const alreadyMarked = await PopupTicket.findOne({ _id: id, waitingSmsAt: { $exists: true }, expiresAt: { $gt: now } }).select("number");
+  if (alreadyMarked) return alreadyMarked.number;
+  throw new CommerceError("현재 대기 중인 방문객만 발송을 기록할 수 있습니다.");
+}
+
+export async function markPopupEntrySms(id: string) {
+  if (!/^[0-9a-f]{24}$/.test(id)) throw new CommerceError("대기표를 확인해 주세요.");
   await connectDB();
   return mongoose.connection.transaction(async (session) => {
-    // A write to the same queue document makes the call and registration transactions mutually exclusive.
+    // Serialize admission with registration and other manual admissions.
     await PopupQueue.updateOne({ _id: "marathon" }, { $inc: { revision: 1 } }, { session });
     const now = new Date();
-    if (await PopupTicket.exists({ status: "called", expiresAt: { $gt: now }, callUntil: { $gt: now } }).session(session)) {
-      throw new CommerceError("이미 호출한 대기표가 있습니다. 입장 확인 또는 호출 만료 후 진행하세요.");
-    }
-    const ticket = await PopupTicket.findOneAndUpdate(
-      { status: "waiting", expiresAt: { $gt: now } },
-      { $set: { status: "called", callUntil: new Date(now.getTime() + callDuration) } },
-      { sort: { number: 1 }, session },
+    const existing = await PopupTicket.findOne({ _id: id, expiresAt: { $gt: now } }).session(session);
+    if (existing?.entrySmsAt) return existing.number;
+    const next = await PopupTicket.findOne(activeWaiting(now)).sort({ number: 1 }).session(session);
+    if (!next || String(next._id) !== id) throw new CommerceError("현재 대기열의 첫 방문객부터 입장시켜 주세요.");
+    if (!next.waitingSmsAt) throw new CommerceError("대기 안내 문자를 보낸 뒤 발송을 먼저 기록해 주세요.");
+    const result = await PopupTicket.updateOne(
+      { _id: id, ...activeWaiting(now) },
+      { $set: { status: "admitted", entrySmsAt: now }, $unset: { callUntil: "" } },
+      { session },
     );
-    if (!ticket) throw new CommerceError("현재 대기 중인 방문객이 없습니다.");
-    return ticket.number;
+    if (result.modifiedCount !== 1) {
+      throw new CommerceError("이 대기표는 이미 처리됐거나 만료되었습니다.");
+    }
+    return next.number;
   });
 }
 
@@ -105,18 +131,19 @@ export async function getPopupTicket(token: string) {
     ? "missed" : ticket.status;
   const ahead = status === "waiting" ? await PopupTicket.countDocuments({
     number: { $lt: ticket.number },
-    expiresAt: { $gt: now },
-    $or: [{ status: "waiting" }, { status: "called", callUntil: { $gt: now } }],
+    ...activeWaiting(now),
   }) : 0;
-  return { id, number: ticket.number, status, ahead, callUntil: ticket.callUntil };
+  return { id, number: ticket.number, status, ahead, estimatedMinutes: ahead * popupMinutesPerTeam };
 }
 
 export async function getPopupQueue() {
   await connectDB();
-  return PopupTicket.find({
-    expiresAt: { $gt: new Date() },
-    $or: [{ status: "waiting" }, { status: "called", callUntil: { $gt: new Date() } }],
-  }).sort({ number: 1 }).limit(50).lean();
+  const now = new Date();
+  return Promise.all([
+    PopupTicket.find(activeWaiting(now)).sort({ number: 1 }).limit(50).lean(),
+    PopupTicket.find({ status: { $in: ["admitted", "transferred"] }, expiresAt: { $gt: now } })
+      .sort({ entrySmsAt: -1, number: -1 }).limit(50).lean(),
+  ]);
 }
 
 export async function admitPopupTicket(scan: string, code: string) {

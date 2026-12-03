@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
         source: "/popup/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
+      {
+        source: "/popup/kiosk",
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      },
     ];
   },
 };

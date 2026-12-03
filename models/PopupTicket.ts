@@ -5,6 +5,8 @@ type TicketFields = {
   phone: string;
   status: "waiting" | "called" | "admitted" | "transferred";
   callUntil?: Date;
+  waitingSmsAt?: Date;
+  entrySmsAt?: Date;
   expiresAt: Date;
   admittedUserId?: string;
   transferredBy?: string;
@@ -15,6 +17,8 @@ const ticketSchema = new Schema<TicketFields>({
   phone: { type: String, required: true },
   status: { type: String, enum: ["waiting", "called", "admitted", "transferred"], required: true },
   callUntil: Date,
+  waitingSmsAt: Date,
+  entrySmsAt: Date,
   expiresAt: { type: Date, required: true, expires: 0 },
   admittedUserId: String,
   transferredBy: String,
