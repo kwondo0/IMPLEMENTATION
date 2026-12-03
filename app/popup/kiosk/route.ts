@@ -43,6 +43,10 @@ export async function GET(request: NextRequest) {
       '<p>운영자가 문자로 대기표를 안내합니다.</p><a class="next" href="' + kioskPath + '">다음 방문객 등록</a>');
   }
   const access = request.nextUrl.searchParams.get("access");
+  if (!access && request.headers.get("sec-fetch-site") === "cross-site") {
+    return screen('<p>운영자가 연결한 태블릿에서 현장 등록을 계속할 수 있습니다.</p>' +
+      '<a class="next" href="' + kioskPath + '">등록 화면으로 이동</a>');
+  }
   if (!access || !kioskAccessValid(access)) return screen("<p>운영자가 발급한 태블릿 연결 QR을 열어 주세요.</p>", 403);
   // The validated token only contains numbers, letters, a dot, hyphens, and underscores.
   return screen('<form method="post" action="' + kioskPath + '">' +

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/authz";
-import { simulationAvailable } from "@/lib/popup-simulation";
 import { changeOrderStatusAction, createCouponAction, createProductAction, deleteProductAction, updateProductImageAction } from "@/app/actions";
 import { ProductImageInput } from "@/app/admin/product-image-input";
 import { ProductImage } from "@/app/storefront";
@@ -18,11 +17,10 @@ const successMessages = new Set(["상품을 등록했습니다.", "상품을 삭
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ message?: string }> }) {
   await requireAdmin();
-  const [{ message }, products, orders, simulation] = await Promise.all([
+  const [{ message }, products, orders] = await Promise.all([
     searchParams,
     getProducts(),
     getRecentOrdersForAdmin(),
-    simulationAvailable(),
   ]);
   const success = typeof message === "string" && successMessages.has(message);
 
@@ -31,7 +29,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <span className="eyebrow">Management</span><h1>관리자</h1>
       <p className="lead">상품·쿠폰을 관리하고 주문의 허용된 배송 상태를 변경합니다.</p>
       <Link className="button secondary" href="/popup/staff">마라톤 팝업 대기 운영</Link>
-      {simulation && <Link className="button secondary" href="/popup/simulation">현장 시뮬레이션</Link>}
       {typeof message === "string" && <p className={success ? "notice success" : "notice"} role={success ? "status" : "alert"}>{message}</p>}
       <div className="grid" style={{ alignItems: "start", marginTop: 24 }}>
         <section className="panel">
