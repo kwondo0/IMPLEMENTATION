@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
-import { kioskAccessValid, kioskCookie, kioskReceipt, kioskReceiptNumber, popupOrigin, registerPopupTicket } from "@/lib/popup";
+import { getPopupOperationNumber, kioskAccessValid, kioskCookie, kioskReceipt, kioskReceiptNumber, popupOrigin, registerPopupTicket } from "@/lib/popup";
 
 const kioskPath = "/popup/kiosk";
 const heading = "마라톤 팝업 현장 등록";
@@ -37,7 +37,8 @@ function registration(error?: string) {
 export async function GET(request: NextRequest) {
   const scope = request.cookies.get(kioskCookie)?.value;
   if (scope && kioskAccessValid(scope)) {
-    const number = kioskReceiptNumber(request.nextUrl.searchParams.get("receipt"), scope);
+    const receipt = request.nextUrl.searchParams.get("receipt");
+    const number = receipt ? kioskReceiptNumber(receipt, scope, await getPopupOperationNumber()) : null;
     if (number === null) return registration();
     return screen('<p role="status">등록이 완료되었습니다.</p><p class="number">' + number + "번</p>" +
       '<p>운영자가 문자로 대기표를 안내합니다.</p><a class="next" href="' + kioskPath + '">다음 방문객 등록</a>');
@@ -76,10 +77,10 @@ export async function POST(request: NextRequest) {
   }
   if (getString(data, "consent") !== "yes") return registration("연락처 사용 동의를 확인해 주세요.");
   try {
-    const number = await registerPopupTicket(getString(data, "phone"));
+    const { number, operationNumber } = await registerPopupTicket(getString(data, "phone"));
     return new NextResponse(null, {
       status: 303,
-      headers: { Location: kioskPath + "?receipt=" + kioskReceipt(number, scope), "Cache-Control": "no-store" },
+      headers: { Location: kioskPath + "?receipt=" + kioskReceipt(number, scope, operationNumber), "Cache-Control": "no-store" },
     });
   } catch (error) {
     if (error instanceof CommerceError) return registration(error.message);

@@ -5,7 +5,7 @@ import { useCoupon } from "@/lib/coupons";
 import { connectDB } from "@/lib/mongodb";
 import { isMarathonProduct, popupProductIds } from "@/lib/marathon-products";
 import { finishPopupPurchase, lockPopupCheckout, popupOwnerFilter } from "@/lib/popup-access";
-import { PopupTicket } from "@/models/PopupTicket";
+import { PopupQueue, PopupTicket, popupDisplayNumber } from "@/models/PopupTicket";
 import { User } from "@/models/User";
 import { Cart } from "@/models/Cart";
 import { Coupon } from "@/models/Coupon";
@@ -172,7 +172,39 @@ export async function revokePopupAdmission(ticketId: string) {
       );
       await cancelPendingPopupOrders(owner, session);
     }
-    return ticket.number;
+    return popupDisplayNumber(ticket);
+  });
+}
+
+export async function startPopupOperatingDay(expectedOperation: number) {
+  await connectDB();
+  await PopupQueue.updateOne({ _id: "marathon" }, { $setOnInsert: { lastNumber: 0 } }, { upsert: true });
+  return mongoose.connection.transaction(async (session) => {
+    const matchingOperation = expectedOperation === 1
+      ? { $or: [{ operationNumber: 1 }, { operationNumber: { $exists: false } }] }
+      : { operationNumber: expectedOperation };
+    const queue = await PopupQueue.findOneAndUpdate(
+      { _id: "marathon", ...matchingOperation }, { $inc: { revision: 1 } }, { session },
+    );
+    if (!queue) throw new CommerceError("다른 운영자가 이미 새 운영일을 시작했습니다. 운영 화면을 확인해 주세요.");
+
+    const now = new Date();
+    await PopupTicket.updateMany(
+      { expiresAt: { $gt: now }, status: { $in: ["waiting", "called", "admitted", "transferred", "skipped"] } },
+      { $set: { status: "dayEnded" }, $unset: { callUntil: "" } },
+      { session },
+    );
+    const pending = await Order.find({ status: "PENDING", "items.productId": { $in: popupProductIds } })
+      .select("_id userId").session(session).lean();
+    for (const order of pending) {
+      await cancelOrderInSession(String(order._id), String(order.userId), session, ["PENDING"]);
+    }
+
+    const operationNumber = expectedOperation + 1;
+    await PopupQueue.updateOne({ _id: queue._id }, { $set: {
+      operationNumber, operationStartNumber: queue.lastNumber, operationStartedAt: now,
+    } }, { session });
+    return operationNumber;
   });
 }
 

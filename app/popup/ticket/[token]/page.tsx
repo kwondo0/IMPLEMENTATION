@@ -14,6 +14,7 @@ const label = {
   transferred: "팝업 쇼핑을 계속할 수 있습니다",
   missed: "입장 호출 시간이 지났습니다",
   skipped: "미응답으로 대기가 종료되었습니다",
+  dayEnded: "해당 운영일이 끝났습니다",
   revoked: "팝업 접근 권한이 종료되었습니다",
   purchased: "팝업 구매를 완료했습니다",
 };
@@ -46,6 +47,7 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
           <PopupQr value={(await popupOrigin()) + "/popup/staff?scan=" + popupToken(ticket.id, "admit")} label="운영자용 일회용 입장 QR" />
           <p className="popup-code">{admissionCode(ticket.id)}</p>
         </>}
+        {ticket.status === "dayEnded" && <p>새 운영일의 대기표는 현장 등록 태블릿에서 발급받으세요.</p>}
         {(ticket.status === "missed" || ticket.status === "skipped") && <p>현장 등록 태블릿에서 새 대기표를 발급받으세요.</p>}
         {ticket.status === "purchased" && <Link className="button secondary" href="/orders">주문 내역 보기</Link>}
         {(ticket.status === "admitted" || ticket.status === "transferred") && <form action={enterPopupAction}>

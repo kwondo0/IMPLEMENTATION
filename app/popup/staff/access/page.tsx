@@ -3,7 +3,7 @@ import { requireAdmin } from "@/lib/authz";
 import { connectDB } from "@/lib/mongodb";
 import { getPopupAccountClosure } from "@/lib/popup-access";
 import { parsePopupQueuePage, popupToken } from "@/lib/popup";
-import { PopupTicket } from "@/models/PopupTicket";
+import { PopupTicket, popupDisplayNumber } from "@/models/PopupTicket";
 import { revokePopupAccessAction } from "@/app/popup/actions";
 
 const size = 40;
@@ -39,7 +39,7 @@ export default async function PopupAccessManagement({ searchParams }: {
       {rows.length === 0 && <p>현재 접근 가능한 입장권이 없습니다.</p>}
       {rows.map(({ ticket, owner, closed }) => (
         <article className="popup-queue-item" key={String(ticket._id)}>
-          <strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
+          <strong>{popupDisplayNumber(ticket)}번 · 010-****-{ticket.phone.slice(-4)}</strong>
           <p>{closed === "purchased" ? "구매 완료" : closed === "revoked" ? "접근 종료" : owner ? "계정 연결됨" : "링크 발급 · 계정 연결 대기"}</p>
           <div className="popup-actions">
             <Link className="button secondary" href={"/popup/ticket/" + popupToken(String(ticket._id))}>개인 대기표</Link>

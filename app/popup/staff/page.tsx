@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { admitPopupAction, recordEntrySmsAction, recordWaitingSmsAction, skipPopupAction } from "@/app/popup/actions";
+import { admitPopupAction, recordEntrySmsAction, recordWaitingSmsAction, skipPopupAction, startPopupOperatingDayAction } from "@/app/popup/actions";
 import { PopupRefresh } from "@/app/popup/refresh";
 import { PopupQr } from "@/app/popup/qr";
 import { SmsDraft } from "@/app/popup/staff/sms-draft";
 import { requireAdmin } from "@/lib/authz";
 import { formatPopupWait, getPopupQueue, kioskAccessToken, parsePopupQueuePage, popupOrigin, popupStaffPath, popupToken, popupTokenId } from "@/lib/popup";
+
+import { popupDisplayNumber } from "@/models/PopupTicket";
 
 export const metadata = { title: "팝업 대기 운영", robots: { index: false, follow: false } };
 
@@ -15,7 +17,7 @@ function timeLabel(date: Date) {
 export default async function PopupStaff({ searchParams }: { searchParams: Promise<{ message?: string; scan?: string; page?: string }> }) {
   await requireAdmin();
   const { message, scan, page: requestedPage } = await searchParams;
-  const [{ waiting, admitted, skipped, pace, page, pageCount, offset, total }, origin] = await Promise.all([
+  const [{ waiting, admitted, skipped, pace, page, pageCount, offset, total, operationNumber, operationStartedAt }, origin] = await Promise.all([
     getPopupQueue(parsePopupQueuePage(requestedPage)), popupOrigin(),
   ]);
   const scanned = typeof scan === "string" ? popupTokenId(scan, "admit") : null;
@@ -31,6 +33,19 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
         </div>
       </header>
       {typeof message === "string" && <p className="notice" role="status">{message}</p>}
+      <details className="panel popup-panel">
+        <summary>운영일 초기화</summary>
+        <p>현재 {operationNumber}회차{operationStartedAt && " · " + operationStartedAt.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" }) + " 시작"}</p>
+        <p>새 운영일을 시작하면 대기번호가 1번부터 발급됩니다. 기존 대기표와 입장권은 종료되고, 미결제 팝업 주문은 취소되어 재고와 쿠폰이 복구됩니다. 구매 완료 내역과 중복 구매 제한은 유지됩니다.</p>
+        <form className="popup-actions" action={startPopupOperatingDayAction}>
+          <input type="hidden" name="operationNumber" value={operationNumber} />
+          <label className="popup-consent">
+            <input type="checkbox" name="confirm" value="yes" required />
+            기존 운영을 종료하고 새 운영일을 시작합니다.
+          </label>
+          <button className="button danger" type="submit">새 운영일 시작</button>
+        </form>
+      </details>
       {scanned && <section className="panel popup-panel">
         <h2>기존 입장 QR 확인</h2>
         <form className="form-grid" action={admitPopupAction}>
@@ -49,12 +64,12 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
         {waiting.length ? waiting.map((ticket, index) => {
           const id = String(ticket._id);
           const link = origin + "/popup/ticket/" + popupToken(id);
-          const prefix = "[마라톤 팝업] 대기번호 " + ticket.number + "번";
+          const prefix = "[마라톤 팝업] 대기번호 " + popupDisplayNumber(ticket) + "번";
           const rank = offset + index;
           const next = rank === 0;
-          return <article className="popup-queue-item" key={id} aria-label={ticket.number + "번 방문객"}>
+          return <article className="popup-queue-item" key={id} aria-label={popupDisplayNumber(ticket) + "번 방문객"}>
             <div className="popup-queue-heading">
-              <strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
+              <strong>{popupDisplayNumber(ticket)}번 · 010-****-{ticket.phone.slice(-4)}</strong>
               <span>{rank + 1}번째 · {formatPopupWait(rank, pace)}</span>
             </div>
             <div className="popup-actions">
@@ -96,7 +111,7 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
       {skipped.length > 0 && <section className="panel popup-panel">
         <h2>미응답</h2>
         <ul className="popup-admitted-list">{skipped.map((ticket) => (
-          <li key={String(ticket._id)}><strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
+          <li key={String(ticket._id)}><strong>{popupDisplayNumber(ticket)}번 · 010-****-{ticket.phone.slice(-4)}</strong>
             {ticket.skippedAt && <span>{timeLabel(ticket.skippedAt)}</span>}
           </li>
         ))}</ul>
@@ -105,7 +120,7 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
         <h2>입장함</h2>
         {admitted.length ? <ul className="popup-admitted-list">{admitted.map((ticket) => (
           <li key={String(ticket._id)}>
-            <strong>{ticket.number}번 · 010-****-{ticket.phone.slice(-4)}</strong>
+            <strong>{popupDisplayNumber(ticket)}번 · 010-****-{ticket.phone.slice(-4)}</strong>
             <span>{ticket.entrySmsAt ? "입장 문자 기록 " + timeLabel(ticket.entrySmsAt) : "입장 확인됨"}</span>
           </li>
         ))}</ul> : <p>입장한 방문객이 없습니다.</p>}

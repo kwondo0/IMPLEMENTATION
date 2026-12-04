@@ -6,7 +6,7 @@ import { CommerceError } from "@/lib/commerce-error";
 import { connectDB } from "@/lib/mongodb";
 import { popupProductIds } from "@/lib/marathon-products";
 import { Order } from "@/models/Order";
-import { PopupTicket } from "@/models/PopupTicket";
+import { PopupQueue, PopupTicket } from "@/models/PopupTicket";
 import { User } from "@/models/User";
 
 export const popupAccessMessage = "입장 확인을 받은 계정만 팝업 상품을 구매할 수 있습니다.";
@@ -44,6 +44,7 @@ export async function getPopupAccountAccess(userId?: string, session?: ClientSes
 }
 
 export async function lockPopupCheckout(userId: string, session: ClientSession) {
+  await PopupQueue.updateOne({ _id: "marathon" }, { $inc: { revision: 1 } }, { session });
   await requirePopupPurchase(userId, session);
   const locked = await User.updateOne(
     { _id: userId, popupRevokedAt: null, popupPurchasedAt: null },

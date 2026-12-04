@@ -8,7 +8,7 @@ import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
 import { admitPopupTicket, getPopupTicket, markPopupEntrySms, markPopupWaitingSms, parsePopupQueuePage, popupCookie, popupOrigin, popupStaffPath, popupTokenId, skipPopupTicket } from "@/lib/popup";
 import { linkPopupTicketToAccount } from "@/lib/popup-access";
-import { revokePopupAdmission } from "@/lib/orders";
+import { revokePopupAdmission, startPopupOperatingDay } from "@/lib/orders";
 
 function message(path: string, text: string): never {
   redirect(path + (path.includes("?") ? "&" : "?") + "message=" + encodeURIComponent(text));
@@ -21,6 +21,18 @@ async function run<T>(path: string, action: () => Promise<T>) {
     if (error instanceof CommerceError) message(path, error.message);
     throw error;
   }
+}
+
+export async function startPopupOperatingDayAction(data: FormData) {
+  await requireAdmin();
+  const path = "/popup/staff";
+  const expected = Number(getString(data, "operationNumber"));
+  if (!Number.isSafeInteger(expected) || expected < 1 || getString(data, "confirm") !== "yes") {
+    message(path, "운영일 초기화에 동의한 뒤 다시 시도해 주세요.");
+  }
+  const current = await run(path, () => startPopupOperatingDay(expected));
+  revalidatePath("/", "layout");
+  message(path, current + "회차 운영을 시작했습니다. 새 대기번호는 1번부터 발급됩니다.");
 }
 
 export async function recordWaitingSmsAction(data: FormData) {
