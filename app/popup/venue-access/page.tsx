@@ -4,13 +4,14 @@ import { auth } from "@/auth";
 import { VenueAdmission } from "@/app/popup/venue-access/admission";
 import { getPopupAccountAccess } from "@/lib/popup-access";
 import { getPopupTicket } from "@/lib/popup";
+import { isPopupVenueOrigin, popupVenueOrigin } from "@/lib/popup-venue";
 
 export const metadata = { title: "현장 시뮬레이터 입장 확인", robots: { index: false, follow: false } };
 
 export default async function VenueAccessPage({ searchParams }: {
-  searchParams: Promise<{ ticket?: string; challenge?: string; shop?: string }>;
+  searchParams: Promise<{ ticket?: string; challenge?: string; shop?: string; venue?: string }>;
 }) {
-  const { ticket: token, challenge, shop } = await searchParams;
+  const { ticket: token, challenge, shop, venue = popupVenueOrigin } = await searchParams;
   const ticket = typeof token === "string" ? await getPopupTicket(token) : null;
   const ready = ticket && (ticket.status === "admitted" || ticket.status === "transferred");
   const session = ready ? await auth() : null;
@@ -21,10 +22,10 @@ export default async function VenueAccessPage({ searchParams }: {
   return <div className="container popup-narrow">
     <section className="panel popup-panel">
       <h1>현장 시뮬레이터 입장 확인</h1>
-      {access && typeof challenge === "string" && /^[0-9a-f-]{36}$/.test(challenge)
+      {access && isPopupVenueOrigin(venue) && typeof challenge === "string" && /^[0-9a-f-]{36}$/.test(challenge)
         ? <>
           <p role="status">입장이 확인됐습니다. 시뮬레이터에서 쇼핑 구역으로 이동하세요.</p>
-          <VenueAdmission challenge={challenge} expiresAt={access.expiresAt.getTime()} />
+          <VenueAdmission challenge={challenge} expiresAt={access.expiresAt.getTime()} origin={venue} />
         </>
         : ready
           ? <>
