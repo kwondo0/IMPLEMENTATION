@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { popupName } from "@/lib/marathon-products";
 import { admitPopupAction, recordEntrySmsAction, recordWaitingSmsAction, skipPopupAction, startPopupOperatingDayAction } from "@/app/popup/actions";
 import { PopupRefresh } from "@/app/popup/refresh";
 import { PopupQr } from "@/app/popup/qr";
@@ -26,7 +27,7 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
     <div className="container popup-console">
       <PopupRefresh every={5_000} />
       <header className="section-head">
-        <div><h1>마라톤 팝업 운영</h1><p>아이폰 메시지 앱에서 직접 전송한 뒤 이 화면에 발송을 기록하세요.</p></div>
+        <div><h1>{popupName} 운영</h1><p>아이폰 메시지 앱에서 직접 전송한 뒤 이 화면에 발송을 기록하세요.</p></div>
         <div className="popup-actions">
           <Link className="button secondary" href="/popup/staff/access">팝업 접근 권한 관리</Link>
           <a className="button secondary" href={kiosk} target="_blank" rel="noopener noreferrer">등록 전용 화면 열기</a>
@@ -64,7 +65,7 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
         {waiting.length ? waiting.map((ticket, index) => {
           const id = String(ticket._id);
           const link = origin + "/popup/ticket/" + popupToken(id);
-          const prefix = "[마라톤 팝업] 대기번호 " + popupDisplayNumber(ticket) + "번";
+          const prefix = "[" + popupName + "] 대기번호 " + popupDisplayNumber(ticket) + "번";
           const rank = offset + index;
           const next = rank === 0;
           return <article className="popup-queue-item" key={id} aria-label={popupDisplayNumber(ticket) + "번 방문객"}>

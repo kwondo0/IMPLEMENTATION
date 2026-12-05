@@ -3,7 +3,7 @@ import type { ClientSession } from "mongoose";
 import { CommerceError } from "@/lib/commerce-error";
 import { useCoupon } from "@/lib/coupons";
 import { connectDB } from "@/lib/mongodb";
-import { isMarathonProduct, popupProductIds } from "@/lib/marathon-products";
+import { isMarathonProduct, popupProductDisplayName, popupProductIds } from "@/lib/marathon-products";
 import { finishPopupPurchase, lockPopupCheckout, popupOwnerFilter } from "@/lib/popup-access";
 import { PopupQueue, PopupTicket, popupDisplayNumber } from "@/models/PopupTicket";
 import { User } from "@/models/User";
@@ -39,11 +39,11 @@ export async function createOrder(userId: string, couponId?: string) {
           throw new CommerceError("장바구니 수량이 올바르지 않습니다.");
         }
         if (!(await decreaseStock(String(product._id), cartItem.qty, session))) {
-          throw new CommerceError(`${product.name}의 재고가 부족합니다.`);
+          throw new CommerceError(`${popupProductDisplayName(String(product._id), product.name)}의 재고가 부족합니다.`);
         }
         items.push({
           productId: product._id,
-          name: product.name,
+          name: popupProductDisplayName(String(product._id), product.name),
           price: product.price,
           qty: cartItem.qty,
         });
@@ -231,7 +231,7 @@ export async function getOrders(userId: string) {
     status: order.status,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({
-      name: item.name,
+      name: popupProductDisplayName(String(item.productId), item.name),
       price: item.price,
       qty: item.qty,
       subtotal: item.price * item.qty,
@@ -251,7 +251,7 @@ export async function getOrder(orderId: string, userId: string) {
     containsPopup: order.items.some((item) => isMarathonProduct(String(item.productId))),
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({
-      name: item.name,
+      name: popupProductDisplayName(String(item.productId), item.name),
       price: item.price,
       qty: item.qty,
       subtotal: item.price * item.qty,

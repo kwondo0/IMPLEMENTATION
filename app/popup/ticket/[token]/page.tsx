@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { popupName } from "@/lib/marathon-products";
 import { notFound } from "next/navigation";
 import { enterPopupAction } from "@/app/popup/actions";
 import { PopupQr } from "@/app/popup/qr";
 import { PopupRefresh } from "@/app/popup/refresh";
 import { admissionCode, getPopupTicket, popupOrigin, popupToken } from "@/lib/popup";
 
-export const metadata = { title: "마라톤 팝업 대기표", robots: { index: false, follow: false } };
+export const metadata = { title: popupName + " 대기표", robots: { index: false, follow: false } };
 
 const label = {
   waiting: "입장 대기 중",
@@ -28,7 +29,7 @@ export default async function TicketPage({ params }: { params: Promise<{ token: 
     <div className="container popup-narrow">
       <section className="panel popup-panel">
         {["waiting", "called", "admitted", "transferred"].includes(ticket.status) && <PopupRefresh />}
-        <h1>마라톤 팝업 대기표</h1>
+        <h1>{popupName} 대기표</h1>
         <p className="popup-number">{ticket.number}번</p>
         <div role="status" className={ready ? "popup-entry-ready" : undefined}>
           <p className="popup-status">{label[ticket.status]}</p>

@@ -1,10 +1,10 @@
-import { marathonProducts } from "@/lib/marathon-products";
+import { marathonProducts, popupName } from "@/lib/marathon-products";
 
 export const categories = [
   { id: "desk", label: "데스크", description: "일하는 공간을 편하게 만드는 도구" },
   { id: "living", label: "리빙", description: "매일 손이 가는 생활용품" },
   { id: "stationery", label: "문구", description: "기록하는 시간을 위한 물건" },
-  { id: "popup", label: "마라톤 팝업", description: "출발선에서 완주까지 함께하는 선하트 러닝 굿즈" },
+  { id: "popup", label: popupName, description: "출발선부터 완주까지 함께하는 마라톤 굿즈" },
 ] as const;
 
 export type Category = (typeof categories)[number]["id"];

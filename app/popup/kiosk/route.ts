@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { popupName } from "@/lib/marathon-products";
 import { CommerceError } from "@/lib/commerce-error";
 import { getString } from "@/lib/format";
 import { getPopupOperationNumber, kioskAccessValid, kioskCookie, kioskReceipt, kioskReceiptNumber, popupOrigin, registerPopupTicket } from "@/lib/popup";
 
 const kioskPath = "/popup/kiosk";
-const heading = "마라톤 팝업 현장 등록";
+const heading = popupName + " 현장 등록";
 
 function screen(content: string, status = 200) {
   return new Response(

@@ -1,7 +1,7 @@
 import mongoose, { type Types } from "mongoose";
 import { CommerceError } from "@/lib/commerce-error";
 import { connectDB } from "@/lib/mongodb";
-import { isMarathonProduct } from "@/lib/marathon-products";
+import { isMarathonProduct, popupProductDisplayName } from "@/lib/marathon-products";
 import { getPopupAccountAccess, requirePopupPurchase } from "@/lib/popup-access";
 import { findActiveProduct, productImageSource } from "@/lib/products";
 import { Cart } from "@/models/Cart";
@@ -25,7 +25,7 @@ export async function getCartDetails(userId: string) {
     const activeProduct = product?.deletedAt ? undefined : product;
     return {
       productId,
-      name: popupLocked ? "입장 확인이 필요한 상품" : product?.name ?? "삭제된 상품",
+      name: popupLocked ? "입장 확인이 필요한 상품" : popupProductDisplayName(productId, product?.name ?? "삭제된 상품"),
       popupLocked,
       unitPrice: activeProduct?.price ?? 0,
       availableStock: activeProduct?.stock ?? 0,
@@ -64,7 +64,7 @@ export async function addCartItemsInSession(
     if (!product) throw new CommerceError("판매가 종료된 상품이 있습니다.");
     const existing = cart.items.find((item) => item.productId.equals(productId));
     const nextQty = (existing?.qty ?? 0) + qty;
-    if (nextQty > product.stock) throw new CommerceError(product.name + "의 주문 수량이 현재 재고보다 많습니다.");
+    if (nextQty > product.stock) throw new CommerceError(popupProductDisplayName(String(productId), product.name) + "의 주문 수량이 현재 재고보다 많습니다.");
     if (existing) existing.qty = nextQty;
     else cart.items.push({ productId, qty });
   }

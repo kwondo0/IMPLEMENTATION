@@ -43,7 +43,7 @@ export async function CatalogView({ category, pathname, search }: {
       <header className={category === "popup" ? "catalog-head marathon-hero" : "catalog-head"}>
         <div><h1>{current?.label ?? "전체 상품"}</h1>{current && <p className="muted">{current.description}</p>}
         </div>
-        {category === "popup" && <Image src="/store/marathon/mascot.webp" alt="초록 선글라스를 쓰고 빨간 하트를 안은 선하트 캐릭터" width={132} height={132} />}
+        {category === "popup" && <Image src="/store/marathon/mascot.webp" alt="초록 선글라스를 쓰고 빨간 하트를 안은 해 캐릭터" width={132} height={132} />}
       </header>
       <nav className="catalog-tabs" aria-label="카테고리 필터">
         {tabs.map((tab) => (

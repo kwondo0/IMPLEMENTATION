@@ -1,3 +1,4 @@
+import { popupProductDisplayName } from "@/lib/marathon-products";
 import { connectDB } from "@/lib/mongodb";
 import { collection, type Category, type ProductInfo } from "@/lib/catalog";
 import { Product } from "@/models/Product";
@@ -23,7 +24,7 @@ function toProductSummary(product: StoredProduct): ProductSummary {
   const id = String(product._id);
   const catalog = collection.find((item) => item.id === id);
   return {
-    ...catalog, id, name: product.name, price: product.price, stock: product.stock,
+    ...catalog, id, name: popupProductDisplayName(id, product.name), price: product.price, stock: product.stock,
     image: productImageSource(id, product.imageVersion),
   };
 }

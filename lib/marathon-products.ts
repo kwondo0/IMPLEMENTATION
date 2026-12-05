@@ -1,15 +1,17 @@
 import type { CatalogProduct } from "@/lib/catalog";
 
+export const popupName = "피니시 라인 팝업";
+
 export const marathonProducts = [
   {
-    id: "65ed00000000000000000001", name: "선하트 러닝 티셔츠", price: 29000, stock: 24,
+    id: "65ed00000000000000000001", name: "피니시 라인 러닝 티셔츠", price: 29000, stock: 24,
     category: "popup", subtitle: "선샤인 옐로 · M",
-    description: "가슴에 선하트 마스코트를 넣은 반팔 러닝 티셔츠입니다.",
+    description: "가슴에 해 캐릭터를 넣은 반팔 러닝 티셔츠입니다.",
     image: "/store/marathon/race-shirt.webp",
     specs: [["사이즈", "M"], ["소재", "폴리에스터"]],
   },
   {
-    id: "65ed00000000000000000002", name: "선하트 러닝캡", price: 22000, stock: 30,
+    id: "65ed00000000000000000002", name: "피니시 라인 러닝캡", price: 22000, stock: 30,
     category: "popup", subtitle: "포레스트 그린 · 뒷면 조절",
     description: "통기 구멍과 크기 조절 스트랩을 갖춘 러닝캡입니다.",
     image: "/store/marathon/running-cap.webp",
@@ -51,16 +53,16 @@ export const marathonProducts = [
     specs: [["구성", "클립 4쌍"], ["고정 방식", "자석"]],
   },
   {
-    id: "65ed00000000000000000008", name: "선하트 완주 기념 메달", price: 15000, stock: 30,
+    id: "65ed00000000000000000008", name: "피니시 라인 완주 기념 메달", price: 15000, stock: 30,
     category: "popup", subtitle: "골드 메달 · 레드 리본",
-    description: "선하트 마스코트를 새긴 마라톤 팝업 완주 기념품입니다.",
+    description: "해 캐릭터를 새긴 완주 기념품입니다.",
     image: "/store/marathon/finisher-medal.webp",
     specs: [["지름", "55 mm"], ["구성", "메달과 목걸이 리본"]],
   },
   {
-    id: "65ed00000000000000000009", name: "선하트 러닝 기어백", price: 17000, stock: 22,
+    id: "65ed00000000000000000009", name: "피니시 라인 러닝 기어백", price: 17000, stock: 22,
     category: "popup", subtitle: "포레스트 그린 · 조임끈",
-    description: "러닝 전후 여벌 옷과 타월을 담을 수 있는 선하트 기어백입니다.",
+    description: "러닝 전후 여벌 옷과 타월을 담을 수 있는 드로스트링 기어백입니다.",
     image: "/store/marathon/gear-bag.webp",
     specs: [["크기", "34 × 42 cm"], ["여밈", "조임끈"]],
   },
@@ -79,9 +81,9 @@ export const marathonProducts = [
     specs: [["폭", "약 5 cm"], ["사이즈", "프리"]],
   },
   {
-    id: "65ed0000000000000000000c", name: "선하트 러닝 스티커 팩", price: 5000, stock: 50,
-    category: "popup", subtitle: "선하트 · 하트 · 러닝화",
-    description: "물병이나 러닝 기록장을 꾸밀 수 있는 마라톤 팝업 스티커 팩입니다.",
+    id: "65ed0000000000000000000c", name: "피니시 라인 러닝 스티커 팩", price: 5000, stock: 50,
+    category: "popup", subtitle: "해 캐릭터 · 하트 · 러닝화",
+    description: "물병이나 러닝 기록장을 꾸밀 수 있는 러닝 스티커 팩입니다.",
     image: "/store/marathon/sticker-set.webp",
     specs: [["구성", "스티커 5장"], ["마감", "무광"]],
   },
@@ -92,4 +94,13 @@ const marathonProductIds = new Set(popupProductIds);
 
 export function isMarathonProduct(id: string) {
   return marathonProductIds.has(id.toLowerCase());
+}
+
+export function popupProductDisplayName(id: string, name: string) {
+  // Normalize the former prefix on inventory records and historical order lines.
+  const previousPrefix = "선하트 ";
+  if (isMarathonProduct(id) && name.startsWith(previousPrefix)) {
+    return "피니시 라인 " + name.slice(previousPrefix.length);
+  }
+  return name;
 }
