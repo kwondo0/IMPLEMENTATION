@@ -273,6 +273,8 @@ h1 { line-height: 1.14; }
 .popup-narrow { max-width: 620px; margin-block: 32px 64px; }
 .popup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .popup-panel { display: grid; gap: 14px; align-content: start; }
+.popup-kiosk-launch { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px 20px; }
+.popup-kiosk-launch summary { padding-block: 8px; cursor: pointer; }
 .popup-panel p { margin: 0; }
 .popup-number { font-size: clamp(40px, 10vw, 76px); font-weight: 800; line-height: 1; color: #176a48; }
 .popup-status, .popup-code { font-size: 21px; font-weight: 750; }

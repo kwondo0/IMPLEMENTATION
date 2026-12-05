@@ -22,7 +22,8 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
     getPopupQueue(parsePopupQueuePage(requestedPage)), popupOrigin(),
   ]);
   const scanned = typeof scan === "string" ? popupTokenId(scan, "admit") : null;
-  const kiosk = "/popup/kiosk?access=" + kioskAccessToken();
+  const kioskAccess = kioskAccessToken();
+  const kiosk = "/popup/kiosk?access=" + kioskAccess;
   return (
     <div className="container popup-console">
       <PopupRefresh every={5_000} />
@@ -54,11 +55,17 @@ export default async function PopupStaff({ searchParams }: { searchParams: Promi
           <button className="button" type="submit">QR 입장 처리</button>
         </form>
       </section>}
-      <details className="panel popup-panel">
-        <summary>현장 등록 태블릿 연결 QR</summary>
-        <p>태블릿에서 QR을 스캔하면 방문객 전화번호와 동의 항목만 입력할 수 있습니다.</p>
-        <PopupQr value={origin + kiosk} label="현장 등록 태블릿 연결 QR" />
-      </details>
+      <section className="panel popup-kiosk-launch" aria-label="현장 등록 태블릿 연결">
+        <details className="popup-panel">
+          <summary>현장 등록 태블릿 연결 QR</summary>
+          <p>다른 태블릿에서 QR을 스캔해 등록 화면을 열 수 있습니다.</p>
+          <PopupQr value={origin + kiosk} label="현장 등록 태블릿 연결 QR" />
+        </details>
+        <form method="post" action="/popup/kiosk" target="_blank" rel="noopener">
+          <input type="hidden" name="access" value={kioskAccess} />
+          <button className="button" type="submit">태블릿 화면 열기</button>
+        </form>
+      </section>
       <section className="panel popup-panel">
         <h2>대기 목록</h2>
         <p className="muted">전체 대기 {total}팀</p>
