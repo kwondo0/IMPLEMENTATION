@@ -15,6 +15,15 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // These product photos are public and also used as textures in the separate 3D venue.
+      {
+        source: "/store/marathon/:path*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
+        source: "/media/products/:path*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
       {
         source: "/popup/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
