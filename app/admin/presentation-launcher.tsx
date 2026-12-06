@@ -7,8 +7,7 @@ const screens = [
   { title: "현장 등록 태블릿", href: "/popup/kiosk" },
   { title: "일반 계정 쇼핑몰", href: "/presentation/customer" },
   { title: "고객 팝업", href: "/presentation/customer?view=popup" },
-  { title: "팝업 상품 매대", href: "https://finish-line-popup.vercel.app/gallery/" },
-  { title: "WASD 현장 시뮬레이터", href: "https://finish-line-popup.vercel.app/walkthrough.html" },
+  { title: "팝업 3D 시뮬레이터", href: "https://finish-line-popup.vercel.app/gallery/" },
 ];
 
 export function PresentationLauncher({ kioskAccess }: { kioskAccess: string }) {
