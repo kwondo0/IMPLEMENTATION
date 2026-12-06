@@ -63,7 +63,7 @@ export async function finishPopupPurchase(userId: string, session: ClientSession
   );
 }
 
-export async function linkPopupTicketToAccount(ticketId: string, userId: string) {
+export async function linkPopupTicketToAccount(ticketId: string, userId: string, allowWaiting = false) {
   await connectDB();
   await mongoose.connection.transaction(async (session) => {
     const closure = await getPopupAccountClosure(userId, session);
@@ -76,8 +76,12 @@ export async function linkPopupTicketToAccount(ticketId: string, userId: string)
       { session },
     );
     if (!locked.matchedCount) throw new CommerceError(popupAccessMessage);
+    const now = new Date();
+    const states = allowWaiting
+      ? { $or: [{ status: { $in: ["waiting", "admitted"] } }, { status: "called", callUntil: { $gt: now } }] }
+      : { status: "admitted" };
     const linked = await PopupTicket.findOneAndUpdate(
-      { _id: ticketId, status: "admitted", expiresAt: { $gt: new Date() },
+      { _id: ticketId, $and: [states], expiresAt: { $gt: now },
         $or: [{ admittedUserId: { $exists: false } }, { admittedUserId: userId }] },
       { $set: { admittedUserId: userId } },
       { session },

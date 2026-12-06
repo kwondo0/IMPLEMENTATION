@@ -208,14 +208,14 @@ export async function getPopupTicket(token: string) {
   const ticket = await PopupTicket.findOne({ _id: id, expiresAt: { $gt: now } }).lean();
   if (!ticket) return null;
   const ownerId = ticket.admittedUserId ?? ticket.transferredBy;
-  const closure = ownerId && (ticket.status === "admitted" || ticket.status === "transferred")
+  const closure = ownerId && ["waiting", "called", "admitted", "transferred"].includes(ticket.status)
     ? await getPopupAccountClosure(ownerId) : null;
   const status: typeof ticket.status | "missed" = closure ?? (ticket.status === "called" && (!ticket.callUntil || ticket.callUntil <= now)
     ? "missed" : ticket.status);
   const ahead = status === "waiting"
     ? await PopupTicket.countDocuments({ number: { $lt: ticket.number }, ...activeWaiting(now) }) : 0;
   const pace = ahead ? await recentAdmissionPace(now, (await getPopupOperation()).operationStartNumber) : null;
-  return { id, number: popupDisplayNumber(ticket), status, ahead, estimatedWait: formatPopupWait(ahead, pace),
+  return { id, expiresAt: ticket.expiresAt, number: popupDisplayNumber(ticket), status, ahead, estimatedWait: formatPopupWait(ahead, pace),
     ownerId };
 }
 
