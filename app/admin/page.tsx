@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PresentationLauncher } from "./presentation-launcher";
+import { kioskAccessToken } from "@/lib/popup";
 import { popupName } from "@/lib/marathon-products";
 import { requireAdmin } from "@/lib/authz";
 import { changeOrderStatusAction, createCouponAction, createProductAction, deleteProductAction, updateProductImageAction } from "@/app/actions";
@@ -29,6 +31,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     <div className="container">
       <span className="eyebrow">Management</span><h1>관리자</h1>
       <p className="lead">상품·쿠폰을 관리하고 주문의 허용된 배송 상태를 변경합니다.</p>
+      <PresentationLauncher kioskAccess={kioskAccessToken()} />
       <Link className="button secondary" href="/popup/staff">{popupName} 대기 운영</Link>
       {typeof message === "string" && <p className={success ? "notice success" : "notice"} role={success ? "status" : "alert"}>{message}</p>}
       <div className="grid" style={{ alignItems: "start", marginTop: 24 }}>
