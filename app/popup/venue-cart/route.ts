@@ -5,7 +5,7 @@ import { isMarathonProduct } from "@/lib/marathon-products";
 import { getPopupAccountAccess, lockPopupCheckout } from "@/lib/popup-access";
 import { isPopupVenueOrigin } from "@/lib/popup-venue";
 import { getFeaturedProducts, getProductForCart } from "@/lib/products";
-import { readVenueCartAccess } from "@/lib/venue-cart-access";
+import { issueVenueCartAccess, readVenueCartAccess } from "@/lib/venue-cart-access";
 import { Cart } from "@/models/Cart";
 
 const baseHeaders = { "Cache-Control": "no-store", Vary: "Origin" };
@@ -27,17 +27,20 @@ export async function POST(request: Request) {
   const headers = allowedHeaders(origin);
   const respond = (data: object, status = 200) => Response.json(data, { status, headers });
   const authorization = request.headers.get("authorization");
-  const access = authorization?.startsWith("Bearer ") && readVenueCartAccess(authorization.slice(7), origin);
-  if (!access) return respond({ error: "장바구니 연결이 만료되었습니다. 쇼핑몰 계정을 다시 연결해 주세요." }, 401);
-
   const body: unknown = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || !("action" in body)) {
     return respond({ error: "장바구니 요청을 확인해 주세요." }, 400);
   }
+  const access = authorization?.startsWith("Bearer ") && readVenueCartAccess(authorization.slice(7), origin, body.action === "activate" ? "venue-link" : "venue-cart");
+  if (!access) return respond({ error: "장바구니 연결이 만료되었습니다. 쇼핑몰 계정을 다시 연결해 주세요." }, 401);
+
   const { userId, ticketId } = access;
-  if (!await getPopupAccountAccess(userId, undefined, ticketId)) {
+  const admission = await getPopupAccountAccess(userId, undefined, ticketId);
+  if (!admission) {
     return respond({ error: "이 입장권의 팝업 이용이 종료되었습니다." }, 403);
   }
+
+  if (body.action === "activate") return respond(issueVenueCartAccess(userId, ticketId, origin, admission.expiresAt));
 
   try {
     if (body.action === "add" && "productId" in body && typeof body.productId === "string"
