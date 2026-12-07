@@ -13,10 +13,14 @@ export const dynamic = "force-dynamic";
 export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { session, access } = await getPopupViewer();
-  if (isMarathonProduct(id) && !access) notFound();
-  const product = await getProduct(id);
+  const popup = isMarathonProduct(id);
+  if (popup && !access) notFound();
+  const popupProducts = popup ? await getFeaturedProducts("popup") : null;
+  const product = popupProducts
+    ? popupProducts.find((item) => item.id === id.toLowerCase())
+    : await getProduct(id);
   if (!product) notFound();
-  const related = (await getFeaturedProducts(product.category === "popup" ? "popup" : undefined))
+  const related = (popupProducts ?? await getFeaturedProducts())
     .filter((item) => item.id !== product.id).slice(0, 3);
 
   return (
