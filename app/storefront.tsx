@@ -24,23 +24,27 @@ export function ProductImage({ product, sizes, decorative = false }: { product: 
 export function ProductGrid({ products, heading: Heading = "h3" }: { products: ProductSummary[]; heading?: "h2" | "h3" }) {
   return (
     <ul className="product-grid">
-      {products.map((product) => (
-        <li key={product.id}>
-          <Link className="store-product" href={"/products/" + product.id}>
-            <div className="product-media">
-              <ProductImage product={product} sizes="(max-width: 680px) 48vw, (max-width: 1020px) 33vw, 295px" decorative />
-              {product.stock === 0 && <span className="stock-overlay">품절</span>}
-            </div>
-            <div className="product-copy">
-              <p className="product-category">{categoryLabel(product.category)}</p>
-              <Heading>{product.name}</Heading>
-              {product.subtitle && <p className="product-subtitle">{product.subtitle}</p>}
-              <strong>{formatWon(product.price)}</strong>
-              <span className="product-arrow" aria-hidden="true">↗</span>
-            </div>
-          </Link>
-        </li>
-      ))}
+      {products.map((product) => {
+        // Admission can change in another tab after a route was prefetched.
+        const ProductLink = product.category === "popup" ? "a" : Link;
+        return (
+          <li key={product.id}>
+            <ProductLink className="store-product" href={"/products/" + product.id}>
+              <div className="product-media">
+                <ProductImage product={product} sizes="(max-width: 680px) 48vw, (max-width: 1020px) 33vw, 295px" decorative />
+                {product.stock === 0 && <span className="stock-overlay">품절</span>}
+              </div>
+              <div className="product-copy">
+                <p className="product-category">{categoryLabel(product.category)}</p>
+                <Heading>{product.name}</Heading>
+                {product.subtitle && <p className="product-subtitle">{product.subtitle}</p>}
+                <strong>{formatWon(product.price)}</strong>
+                <span className="product-arrow" aria-hidden="true">↗</span>
+              </div>
+            </ProductLink>
+          </li>
+        );
+      })}
     </ul>
   );
 }
